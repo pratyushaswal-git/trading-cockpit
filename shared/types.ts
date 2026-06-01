@@ -141,6 +141,25 @@ export function plannedRR(input: {
   return reward / risk
 }
 
+/**
+ * Realized R from an exit price, sign-aware. Same risk denominator as the plan
+ * (entry → stop), so closing a trade just needs the exit price. Returns null
+ * when it can't be computed (no stop, or zero risk distance).
+ */
+export function realizedRFromExit(input: {
+  direction: Direction
+  entry: number
+  stopLoss?: number | null
+  exit: number
+}): number | null {
+  return plannedRR({
+    direction: input.direction,
+    entry: input.entry,
+    stopLoss: input.stopLoss,
+    takeProfit: input.exit,
+  })
+}
+
 /** gate_passed = every rule in the checklist is checked (and there is at least one). */
 export function gatePassed(checklist: Checklist): boolean {
   const values = Object.values(checklist)
