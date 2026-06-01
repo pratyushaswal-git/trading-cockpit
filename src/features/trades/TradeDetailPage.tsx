@@ -155,7 +155,9 @@ export function TradeDetailPage() {
           </div>
         )}
         {uploadShot.isError && (
-          <p className="text-xs text-loss">Upload failed — check the file and try again.</p>
+          <p className="text-xs text-loss">
+            Upload failed: {uploadShot.error instanceof Error ? uploadShot.error.message : 'try again'}
+          </p>
         )}
       </section>
 

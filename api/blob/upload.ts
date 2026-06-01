@@ -9,7 +9,6 @@ import { put } from '@vercel/blob'
 export const config = { runtime: 'nodejs' }
 
 const MAX_BYTES = 4 * 1024 * 1024 // Vercel serverless body limit is ~4.5 MB
-const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 
 function env(key: string): string {
   const v = process.env[key]
@@ -63,9 +62,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     return sendJson(res, 401, { error: 'invalid token' })
   }
 
-  // content type
-  const contentType = (req.headers['content-type'] ?? '').split(';')[0].trim()
-  if (!ALLOWED.has(contentType)) return sendJson(res, 400, { error: 'unsupported image type' })
+  // content type — accept any image/* (mobile pickers send heic/heif/etc.)
+  const contentType = (req.headers['content-type'] ?? '').split(';')[0].trim() || 'image/jpeg'
+  if (!contentType.startsWith('image/')) {
+    return sendJson(res, 400, { error: `unsupported type: ${contentType}` })
+  }
 
   // read body (capped)
   const chunks: Buffer[] = []
