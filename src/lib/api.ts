@@ -3,6 +3,7 @@
  * it as a Bearer token. All shapes come from shared/types so client and server
  * never drift.
  */
+import { upload } from '@vercel/blob/client'
 import type {
   AuthResponse,
   CreateTrade,
@@ -133,6 +134,19 @@ export const api = {
   getSettings: () => request<Settings>('/settings'),
   patchSettings: (body: SettingsPatch) =>
     request<Settings>('/settings', { method: 'PATCH', body: JSON.stringify(body) }),
+
+  // Browser → Vercel Blob direct upload. The JWT rides in clientPayload because
+  // upload() can't set an Authorization header; the server verifies it.
+  uploadScreenshot: async (file: File): Promise<string> => {
+    if (!token) throw new ApiError(401, 'not authenticated')
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
+    const blob = await upload(`screenshots/${Date.now()}-${safeName}`, file, {
+      access: 'public',
+      handleUploadUrl: '/api/blob/upload',
+      clientPayload: token,
+    })
+    return blob.url
+  },
 }
 
 export { ApiError }

@@ -43,6 +43,18 @@ export function TradeDetailPage() {
     },
   })
 
+  const uploadShot = useMutation({
+    mutationFn: async (file: File) => {
+      const url = await api.uploadScreenshot(file)
+      return api.updateTrade(id, { screenshotUrl: url })
+    },
+    onSuccess: () => {
+      haptics.success()
+      qc.invalidateQueries({ queryKey: ['trades'] })
+    },
+    onError: () => haptics.error(),
+  })
+
   if (trades.isLoading) return <Spinner />
   if (!trade) return <p className="py-12 text-center text-sm text-ink-dim">Trade not found.</p>
 
@@ -109,6 +121,43 @@ export function TradeDetailPage() {
       )}
 
       {trade.notes && <Card className="text-sm text-ink-dim">{trade.notes}</Card>}
+
+      {/* Screenshot */}
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs uppercase tracking-wide text-ink-dim">Chart screenshot</h2>
+          <label className="cursor-pointer text-sm text-gold">
+            {uploadShot.isPending ? 'Uploading…' : trade.screenshotUrl ? 'Replace' : 'Add'}
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              disabled={uploadShot.isPending}
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) uploadShot.mutate(file)
+                e.target.value = ''
+              }}
+            />
+          </label>
+        </div>
+        {trade.screenshotUrl ? (
+          <a href={trade.screenshotUrl} target="_blank" rel="noreferrer">
+            <img
+              src={trade.screenshotUrl}
+              alt="Trade chart"
+              className="w-full rounded-xl border border-border"
+            />
+          </a>
+        ) : (
+          <div className="rounded-xl border border-dashed border-border py-8 text-center text-sm text-ink-faint">
+            No screenshot yet.
+          </div>
+        )}
+        {uploadShot.isError && (
+          <p className="text-xs text-loss">Upload failed — check the file and try again.</p>
+        )}
+      </section>
 
       <button onClick={() => remove.mutate()} className="w-full py-2 text-sm text-loss/70">
         Delete trade

@@ -3,6 +3,7 @@ import type { MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
 import { handle } from 'hono/vercel'
 import { HTTPException } from 'hono/http-exception'
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { and, desc, eq, lt, sql } from 'drizzle-orm'
 import { db } from '../src/server/db'
 import { users, trades } from '../src/server/schema'
@@ -124,6 +125,40 @@ app.post('/auth', async (c) => {
   })
 })
 
+// Screenshot upload: the browser uploads directly to Vercel Blob via
+// @vercel/blob/client; this route mints the short-lived client token.
+// upload() can't send an Authorization header, so the JWT is carried in
+// clientPayload and verified here before any token is issued.
+app.post('/blob/upload', async (c) => {
+  const body = (await c.req.json()) as HandleUploadBody
+  try {
+    const json = await handleUpload({
+      body,
+      request: c.req.raw,
+      onBeforeGenerateToken: async (_pathname, clientPayload) => {
+        if (!clientPayload) throw new HTTPException(401, { message: 'missing token' })
+        try {
+          await verifyJwt(clientPayload, env('JWT_SECRET'))
+        } catch {
+          throw new HTTPException(401, { message: 'invalid token' })
+        }
+        return {
+          allowedContentTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+          maximumSizeInBytes: 8 * 1024 * 1024, // 8 MB
+          addRandomSuffix: true,
+        }
+      },
+      // Vercel Blob calls this server-side once the upload finishes. The trade
+      // association is done by the client (PATCH /trades/:id), so nothing to do.
+      onUploadCompleted: async () => {},
+    })
+    return c.json(json)
+  } catch (e) {
+    if (e instanceof HTTPException) throw e
+    throw new HTTPException(400, { message: e instanceof Error ? e.message : 'upload failed' })
+  }
+})
+
 const jwtAuth: MiddlewareHandler<{ Variables: Vars }> = async (c, next) => {
   const header = c.req.header('Authorization')
   const token = header?.startsWith('Bearer ') ? header.slice(7) : null
@@ -224,6 +259,7 @@ app.patch('/trades/:id', async (c) => {
   if (input.mistakeTags !== undefined) set.mistakeTags = input.mistakeTags
   if (input.lesson !== undefined) set.lesson = input.lesson
   if (input.notes !== undefined) set.notes = input.notes
+  if (input.screenshotUrl !== undefined) set.screenshotUrl = input.screenshotUrl
   // any review field present marks it reviewed
   if (input.followedPlan !== undefined || input.lesson !== undefined || input.mistakeTags !== undefined) {
     set.reviewedAt = new Date()
