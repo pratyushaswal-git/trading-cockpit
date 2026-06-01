@@ -10,6 +10,7 @@ const JWT_ISSUER = 'cockpit'
 const JWT_AUDIENCE = 'cockpit-app'
 const JWT_TTL = '7d'
 const MAX_AUTH_AGE_SECONDS = 60 * 60 * 24 // reject initData older than 24h
+const CLOCK_SKEW_SECONDS = 60 * 5 // tolerate 5 min skew before rejecting future-dated auth_date
 
 export interface TelegramUser {
   id: number
@@ -66,11 +67,8 @@ export async function verifyInitData(
   const hash = params.get('hash')
   if (!hash) throw new Error('initData missing hash')
 
-  const authDate = Number(params.get('auth_date'))
-  if (!Number.isFinite(authDate)) throw new Error('initData missing auth_date')
-  const ageSeconds = Math.floor(Date.now() / 1000) - authDate
-  if (ageSeconds > MAX_AUTH_AGE_SECONDS) throw new Error('initData expired')
-
+  // 1) Verify the HMAC signature FIRST — do not trust any field (incl.
+  //    auth_date) until the whole payload is proven to be signed by the bot.
   const pairs: string[] = []
   for (const [key, value] of params.entries()) {
     if (key === 'hash') continue
@@ -81,9 +79,17 @@ export async function verifyInitData(
 
   const secret = await hmacSha256(new TextEncoder().encode('WebAppData'), botToken)
   const computed = toHex(await hmacSha256(secret, dataCheckString))
-
   if (!timingSafeEqual(computed, hash)) throw new Error('initData hash mismatch')
 
+  // 2) Payload is authentic — now enforce the auth_date freshness window.
+  //    Reject both stale (replay) and future-dated (forged clock) timestamps.
+  const authDate = Number(params.get('auth_date'))
+  if (!Number.isFinite(authDate)) throw new Error('initData missing auth_date')
+  const ageSeconds = Math.floor(Date.now() / 1000) - authDate
+  if (ageSeconds > MAX_AUTH_AGE_SECONDS) throw new Error('initData expired')
+  if (ageSeconds < -CLOCK_SKEW_SECONDS) throw new Error('initData auth_date is in the future')
+
+  // 3) Extract the verified user.
   const userRaw = params.get('user')
   if (!userRaw) throw new Error('initData missing user')
   const user = JSON.parse(userRaw) as TelegramUser
