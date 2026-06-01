@@ -1,0 +1,69 @@
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import { Reticle } from '@/components/Reticle'
+import { Button, Card, Spinner, StatCard } from '@/components/ui'
+import { formatPct, formatR } from '@/lib/format'
+
+export function TodayPage() {
+  const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats })
+  const trades = useQuery({ queryKey: ['trades'], queryFn: () => api.listTrades() })
+
+  if (stats.isLoading || trades.isLoading) return <Spinner label="Loading today…" />
+
+  const open = trades.data?.trades.filter((t) => t.status === 'open') ?? []
+  const unreviewed =
+    trades.data?.trades.filter((t) => t.status !== 'open' && !t.reviewedAt) ?? []
+
+  return (
+    <div className="space-y-4">
+      <header className="flex items-center gap-2 pt-1">
+        <Reticle size={24} />
+        <h1 className="font-display text-lg tracking-tight text-ink">Today</h1>
+      </header>
+
+      <StatCard
+        label="Discipline score"
+        value={formatPct(stats.data?.disciplineScore)}
+        tone="gold"
+        hint={`${stats.data?.cleanStreak ?? 0} clean-trade streak`}
+      />
+
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard label="Open trades" value={open.length} />
+        <StatCard label="To review" value={unreviewed.length} tone={unreviewed.length ? 'loss' : 'ink'} />
+      </div>
+
+      <Link to="/log" className="block">
+        <Button className="w-full py-4 text-base">Log a Trade</Button>
+      </Link>
+
+      {unreviewed.length > 0 && (
+        <Link to="/review" className="block">
+          <Card className="flex items-center justify-between">
+            <span className="text-sm text-ink">
+              {unreviewed.length} trade{unreviewed.length === 1 ? '' : 's'} waiting to review
+            </span>
+            <span className="text-gold">→</span>
+          </Card>
+        </Link>
+      )}
+
+      {open.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-xs uppercase tracking-wide text-ink-dim">Open</h2>
+          {open.map((t) => (
+            <Link key={t.id} to={`/trades/${t.id}`}>
+              <Card className="flex items-center justify-between">
+                <span className="text-ink">
+                  {t.instrument} <span className="text-ink-dim">· {t.direction}</span>
+                </span>
+                <span className="num text-ink-dim">{formatR(t.plannedRr)} plan</span>
+              </Card>
+            </Link>
+          ))}
+        </section>
+      )}
+    </div>
+  )
+}

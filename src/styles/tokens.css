@@ -1,0 +1,19 @@
+:root {
+  --bg:        #0a0c10;  /* near-black base */
+  --surface:   #12161d;  /* cards */
+  --surface-2: #1a1f28;  /* inputs / elevated */
+  --border:    #232a35;  /* hairlines */
+  --ink:       #e8ecf2;  /* primary text */
+  --ink-dim:   #8a93a3;  /* secondary text */
+  --ink-faint: #515b6b;  /* placeholders / tertiary */
+  --gold:      #e8b454;  /* brand / primary CTA */
+  --gold-dim:  #a07c30;  /* gold hover / borders */
+  --win:       #2dd4a7;  /* profit / rule-followed */
+  --loss:      #ff5d5d;  /* loss / rule-break */
+  --warn:      #f0a93b;  /* FOMO / revenge flags */
+  --info:      #5aa9f0;  /* neutral highlight */
+
+  /* safe-area, wired from Telegram viewport in lib/telegram.ts */
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+}

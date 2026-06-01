@@ -1,0 +1,35 @@
+@import './styles/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: '"Instrument Sans"', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    /* very subtle gold glow at top-center + near-black base */
+    background-image: radial-gradient(
+      120% 60% at 50% -10%,
+      rgba(232, 180, 84, 0.08),
+      transparent 60%
+    );
+    background-attachment: fixed;
+  }
+
+  /* mono numerics by default for prices / R / % */
+  .num {
+    font-family: '"JetBrains Mono"', ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}

@@ -1,0 +1,30 @@
+name: Cockpit hourly ping
+
+# Hits the cron endpoints every hour. All timezone logic lives server-side:
+# each endpoint pings only the users whose local hour matches their slot.
+on:
+  schedule:
+    - cron: '0 * * * *' # top of every hour (UTC)
+  workflow_dispatch: {} # allow manual runs from the Actions tab
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nightly review ping
+        run: |
+          curl -fsS -X POST "$APP_URL/api/cron/nightly" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Content-Type: application/json"
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+
+      - name: Weekly summary ping
+        run: |
+          curl -fsS -X POST "$APP_URL/api/cron/weekly" \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Content-Type: application/json"
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}

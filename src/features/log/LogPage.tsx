@@ -1,0 +1,235 @@
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '@/lib/api'
+import { haptics } from '@/lib/telegram'
+import { Button, Card, Field, Spinner, Tag } from '@/components/ui'
+import { formatRR } from '@/lib/format'
+import {
+  DEFAULT_CHECKLIST_RULES,
+  Emotion,
+  Session,
+  SetupTag,
+  gatePassed,
+  plannedRR,
+  type Checklist,
+  type CreateTrade,
+  type Direction,
+} from '@shared/types'
+
+const INSTRUMENTS = ['XAUUSD', 'BTCUSD']
+const SETUPS = SetupTag.options
+const EMOTIONS = Emotion.options
+
+function autoSession(): Session {
+  const h = new Date().getUTCHours()
+  if (h >= 0 && h < 7) return 'Asia'
+  if (h >= 7 && h < 12) return 'London'
+  return 'NY'
+}
+
+export function LogPage() {
+  const navigate = useNavigate()
+  const qc = useQueryClient()
+  const settings = useQuery({ queryKey: ['settings'], queryFn: api.getSettings })
+
+  const rules = settings.data?.checklistRules?.length
+    ? settings.data.checklistRules
+    : [...DEFAULT_CHECKLIST_RULES]
+
+  const [checklist, setChecklist] = useState<Checklist>({})
+  const [instrument, setInstrument] = useState('XAUUSD')
+  const [direction, setDirection] = useState<Direction>('long')
+  const [setup, setSetup] = useState<string[]>([])
+  const [timeframe, setTimeframe] = useState('15m')
+  const [entry, setEntry] = useState('')
+  const [stopLoss, setStopLoss] = useState('')
+  const [takeProfit, setTakeProfit] = useState('')
+  const [riskPct, setRiskPct] = useState('')
+  const [emotion, setEmotion] = useState<string>('Calm')
+  const [notes, setNotes] = useState('')
+
+  const passed = gatePassed(rules.reduce((acc, r) => ({ ...acc, [r]: checklist[r] ?? false }), {}))
+
+  const rr = useMemo(
+    () =>
+      plannedRR({
+        direction,
+        entry: Number(entry),
+        stopLoss: stopLoss ? Number(stopLoss) : undefined,
+        takeProfit: takeProfit ? Number(takeProfit) : undefined,
+      }),
+    [direction, entry, stopLoss, takeProfit],
+  )
+
+  const create = useMutation({
+    mutationFn: (body: CreateTrade) => api.createTrade(body),
+    onSuccess: () => {
+      haptics.success()
+      qc.invalidateQueries({ queryKey: ['trades'] })
+      qc.invalidateQueries({ queryKey: ['stats'] })
+      navigate('/trades')
+    },
+    onError: () => haptics.error(),
+  })
+
+  function toggleRule(rule: string) {
+    haptics.select()
+    setChecklist((c) => ({ ...c, [rule]: !c[rule] }))
+  }
+
+  function submit() {
+    if (!entry) {
+      haptics.warning()
+      return
+    }
+    const fullChecklist = rules.reduce<Checklist>(
+      (acc, r) => ({ ...acc, [r]: checklist[r] ?? false }),
+      {},
+    )
+    create.mutate({
+      instrument,
+      direction,
+      setup: setup as CreateTrade['setup'],
+      timeframe,
+      entry: Number(entry),
+      stopLoss: stopLoss ? Number(stopLoss) : undefined,
+      takeProfit: takeProfit ? Number(takeProfit) : undefined,
+      riskPct: riskPct ? Number(riskPct) : settings.data?.maxRiskPct,
+      emotion: emotion as CreateTrade['emotion'],
+      session: autoSession(),
+      checklist: fullChecklist,
+      notes: notes || undefined,
+    })
+  }
+
+  if (settings.isLoading) return <Spinner label="Loading rules…" />
+
+  return (
+    <div className="space-y-5 pb-4">
+      <h1 className="font-display text-lg text-ink">Log a Trade</h1>
+
+      {/* Gate */}
+      <section className="space-y-2">
+        <h2 className="text-xs uppercase tracking-wide text-ink-dim">The Gate</h2>
+        {rules.map((rule) => {
+          const on = checklist[rule] ?? false
+          return (
+            <button
+              key={rule}
+              type="button"
+              onClick={() => toggleRule(rule)}
+              className={[
+                'flex w-full items-start gap-3 rounded-xl border p-3 text-left transition active:scale-[0.99]',
+                on ? 'border-gold bg-gold/10' : 'border-border bg-surface',
+              ].join(' ')}
+            >
+              <span
+                className={[
+                  'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs transition',
+                  on ? 'border-gold bg-gold text-bg' : 'border-border text-transparent',
+                ].join(' ')}
+              >
+                ✓
+              </span>
+              <span className={on ? 'text-ink' : 'text-ink-dim'}>{rule}</span>
+            </button>
+          )
+        })}
+        <div className={`text-sm ${passed ? 'text-win' : 'text-warn'}`}>
+          {passed ? 'Gate passed — clean setup.' : 'Gate not passed — you can still log as a rule-break.'}
+        </div>
+      </section>
+
+      {/* Entry form */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          {INSTRUMENTS.map((i) => (
+            <Tag key={i} active={instrument === i} onClick={() => setInstrument(i)}>
+              {i}
+            </Tag>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Tag active={direction === 'long'} onClick={() => setDirection('long')}>
+            Long
+          </Tag>
+          <Tag active={direction === 'short'} onClick={() => setDirection('short')}>
+            Short
+          </Tag>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Entry" inputMode="decimal" value={entry} onChange={(e) => setEntry(e.target.value)} />
+          <Field label="Timeframe" value={timeframe} onChange={(e) => setTimeframe(e.target.value)} />
+          <Field label="Stop loss" inputMode="decimal" value={stopLoss} onChange={(e) => setStopLoss(e.target.value)} />
+          <Field label="Take profit" inputMode="decimal" value={takeProfit} onChange={(e) => setTakeProfit(e.target.value)} />
+          <Field
+            label="Risk %"
+            inputMode="decimal"
+            placeholder={String(settings.data?.maxRiskPct ?? 1)}
+            value={riskPct}
+            onChange={(e) => setRiskPct(e.target.value)}
+          />
+          <Card className="flex flex-col justify-center">
+            <div className="text-xs uppercase tracking-wide text-ink-dim">Planned R:R</div>
+            <div className="num text-xl text-gold">{formatRR(rr)}</div>
+          </Card>
+        </div>
+
+        <div>
+          <div className="mb-1 text-xs uppercase tracking-wide text-ink-dim">Setup</div>
+          <div className="flex flex-wrap gap-2">
+            {SETUPS.map((s) => (
+              <Tag
+                key={s}
+                active={setup.includes(s)}
+                onClick={() =>
+                  setSetup((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]))
+                }
+              >
+                {s}
+              </Tag>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-1 text-xs uppercase tracking-wide text-ink-dim">Emotion</div>
+          <div className="flex flex-wrap gap-2">
+            {EMOTIONS.map((em) => (
+              <Tag
+                key={em}
+                active={emotion === em}
+                tone={em === 'FOMO' || em === 'Revenge' ? 'warn' : 'default'}
+                onClick={() => setEmotion(em)}
+              >
+                {em}
+              </Tag>
+            ))}
+          </div>
+        </div>
+
+        <label className="block">
+          <span className="mb-1 block text-xs uppercase tracking-wide text-ink-dim">Notes</span>
+          <textarea
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            rows={2}
+            className="w-full rounded-xl border border-border bg-surface-2 px-3 py-3 text-ink outline-none placeholder:text-ink-faint focus:border-gold-dim"
+          />
+        </label>
+      </section>
+
+      <Button
+        onClick={submit}
+        disabled={create.isPending || !entry}
+        variant={passed ? 'primary' : 'danger'}
+        className="w-full py-4 text-base"
+      >
+        {create.isPending ? 'Saving…' : passed ? 'Log Trade' : 'Log anyway as rule-break'}
+      </Button>
+    </div>
+  )
+}
