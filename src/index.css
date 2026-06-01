@@ -33,3 +33,31 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+@layer utilities {
+  /* gate check: quick scale + gold pulse on tick */
+  @keyframes gate-pulse {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 180, 84, 0.5); }
+    40% { transform: scale(1.03); box-shadow: 0 0 0 6px rgba(232, 180, 84, 0); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 180, 84, 0); }
+  }
+  .animate-gate-pulse {
+    animation: gate-pulse 0.32s ease-out;
+  }
+
+  /* subtle page entrance */
+  @keyframes fade-slide-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .animate-page {
+    animation: fade-slide-in 0.22s ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-gate-pulse,
+    .animate-page {
+      animation: none;
+    }
+  }
+}

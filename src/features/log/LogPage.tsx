@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/lib/api'
+import { api, type ApiTrade } from '@/lib/api'
 import { haptics } from '@/lib/telegram'
 import { Button, Card, Field, Spinner, Tag } from '@/components/ui'
 import { formatRR } from '@/lib/format'
@@ -62,15 +62,62 @@ export function LogPage() {
     [direction, entry, stopLoss, takeProfit],
   )
 
+  // Optimistic: the trade appears in the list and we navigate instantly,
+  // then reconcile against the server (rollback if it rejects).
+  type TradesCache = { trades: ApiTrade[]; nextCursor: string | null }
   const create = useMutation({
     mutationFn: (body: CreateTrade) => api.createTrade(body),
-    onSuccess: () => {
+    onMutate: async (body) => {
+      await qc.cancelQueries({ queryKey: ['trades'] })
+      const previous = qc.getQueriesData<TradesCache>({ queryKey: ['trades'] })
+      const optimistic: ApiTrade = {
+        id: `temp-${Date.now()}`,
+        instrument: body.instrument,
+        direction: body.direction,
+        setup: body.setup,
+        timeframe: body.timeframe ?? null,
+        entry: body.entry,
+        stopLoss: body.stopLoss ?? null,
+        takeProfit: body.takeProfit ?? null,
+        riskPct: body.riskPct ?? null,
+        plannedRr: plannedRR({
+          direction: body.direction,
+          entry: body.entry,
+          stopLoss: body.stopLoss,
+          takeProfit: body.takeProfit,
+        }),
+        emotion: body.emotion ?? null,
+        session: body.session ?? null,
+        checklist: body.checklist,
+        gatePassed: gatePassed(body.checklist),
+        ruleBreak: !gatePassed(body.checklist),
+        status: 'open',
+        exitPrice: null,
+        realizedR: null,
+        screenshotUrl: null,
+        notes: body.notes ?? null,
+        followedPlan: null,
+        mistakeTags: [],
+        lesson: null,
+        reviewedAt: null,
+        openedAt: new Date().toISOString(),
+        closedAt: null,
+      }
+      qc.setQueriesData<TradesCache>({ queryKey: ['trades'] }, (old) =>
+        old ? { ...old, trades: [optimistic, ...old.trades] } : old,
+      )
       haptics.success()
+      navigate('/trades')
+      return { previous }
+    },
+    onError: (_err, _body, ctx) => {
+      ctx?.previous?.forEach(([key, data]) => qc.setQueryData(key, data))
+      haptics.error()
+    },
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: ['trades'] })
       qc.invalidateQueries({ queryKey: ['stats'] })
-      navigate('/trades')
     },
-    onError: () => haptics.error(),
   })
 
   function toggleRule(rule: string) {
@@ -127,7 +174,7 @@ export function LogPage() {
               <span
                 className={[
                   'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs transition',
-                  on ? 'border-gold bg-gold text-bg' : 'border-border text-transparent',
+                  on ? 'border-gold bg-gold text-bg animate-gate-pulse' : 'border-border text-transparent',
                 ].join(' ')}
               >
                 ✓

@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import type { MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
 import { handle } from 'hono/vercel'
+import { HTTPException } from 'hono/http-exception'
 import { and, desc, eq, lt, sql } from 'drizzle-orm'
 import { db } from '../src/server/db'
 import { users, trades } from '../src/server/schema'
@@ -84,7 +85,13 @@ app.use('*', cors())
 // auth: verify initData -> upsert user -> issue JWT
 app.post('/auth', async (c) => {
   const body = AuthRequestSchema.parse(await c.req.json())
-  const tgUser = await verifyInitData(body.initData, env('TELEGRAM_BOT_TOKEN'))
+  let tgUser
+  try {
+    tgUser = await verifyInitData(body.initData, env('TELEGRAM_BOT_TOKEN'))
+  } catch (e) {
+    // bad/forged/stale initData is a client auth failure, not a server error
+    throw new HTTPException(401, { message: e instanceof Error ? e.message : 'invalid initData' })
+  }
 
   const [row] = await db
     .insert(users)
@@ -274,9 +281,14 @@ app.patch('/settings', async (c) => {
 })
 
 app.onError((err, c) => {
+  if (err instanceof HTTPException) {
+    return c.json({ error: err.message }, err.status)
+  }
+  if (err.name === 'ZodError') {
+    return c.json({ error: 'invalid request', issues: (err as unknown as { issues: unknown }).issues }, 400)
+  }
   console.error('[api] error:', err)
-  const status = err.name === 'ZodError' ? 400 : 500
-  return c.json({ error: err.message ?? 'internal error' }, status)
+  return c.json({ error: 'internal error' }, 500)
 })
 
 export default handle(app)

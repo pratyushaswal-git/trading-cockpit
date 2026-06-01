@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { initTelegram, getInitData } from '@/lib/telegram'
 import { api, setToken } from '@/lib/api'
 import { Reticle } from '@/components/Reticle'
@@ -41,8 +41,19 @@ export default function App() {
       className="mx-auto flex min-h-full max-w-md flex-col"
       style={{ paddingTop: 'var(--safe-top)', paddingBottom: 'calc(var(--safe-bottom) + 72px)' }}
     >
-      <main className="flex-1 px-4 pt-3">
-        <Routes>
+      <Main />
+      <BottomNav />
+    </div>
+  )
+}
+
+function Main() {
+  const location = useLocation()
+  return (
+    <main className="flex-1 px-4 pt-3">
+      {/* keyed by path so each navigation replays the entrance animation */}
+      <div key={location.pathname} className="animate-page">
+        <Routes location={location}>
           <Route path="/" element={<TodayPage />} />
           <Route path="/log" element={<LogPage />} />
           <Route path="/trades" element={<TradesPage />} />
@@ -51,9 +62,8 @@ export default function App() {
           <Route path="/stats" element={<StatsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Routes>
-      </main>
-      <BottomNav />
-    </div>
+      </div>
+    </main>
   )
 }
 
