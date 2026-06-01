@@ -3,7 +3,6 @@ import type { MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
 import { handle } from 'hono/vercel'
 import { HTTPException } from 'hono/http-exception'
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
 import { and, desc, eq, lt, sql } from 'drizzle-orm'
 import { db } from '../src/server/db'
 import { users, trades } from '../src/server/schema'
@@ -23,10 +22,7 @@ import {
   type Direction,
 } from '../shared/types'
 
-// Node.js runtime (not edge): @vercel/blob's server-side handleUpload pulls in
-// Node core modules (undici/stream/crypto) that the Edge runtime doesn't provide.
-// Neon HTTP driver, jose, hono and crypto.subtle all work on Node 20+.
-export const config = { runtime: 'nodejs' }
+export const config = { runtime: 'edge' }
 
 function env(key: string): string {
   const v = process.env[key]
@@ -126,40 +122,6 @@ app.post('/auth', async (c) => {
       firstName: row.firstName,
     },
   })
-})
-
-// Screenshot upload: the browser uploads directly to Vercel Blob via
-// @vercel/blob/client; this route mints the short-lived client token.
-// upload() can't send an Authorization header, so the JWT is carried in
-// clientPayload and verified here before any token is issued.
-app.post('/blob/upload', async (c) => {
-  const body = (await c.req.json()) as HandleUploadBody
-  try {
-    const json = await handleUpload({
-      body,
-      request: c.req.raw,
-      onBeforeGenerateToken: async (_pathname, clientPayload) => {
-        if (!clientPayload) throw new HTTPException(401, { message: 'missing token' })
-        try {
-          await verifyJwt(clientPayload, env('JWT_SECRET'))
-        } catch {
-          throw new HTTPException(401, { message: 'invalid token' })
-        }
-        return {
-          allowedContentTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-          maximumSizeInBytes: 8 * 1024 * 1024, // 8 MB
-          addRandomSuffix: true,
-        }
-      },
-      // Vercel Blob calls this server-side once the upload finishes. The trade
-      // association is done by the client (PATCH /trades/:id), so nothing to do.
-      onUploadCompleted: async () => {},
-    })
-    return c.json(json)
-  } catch (e) {
-    if (e instanceof HTTPException) throw e
-    throw new HTTPException(400, { message: e instanceof Error ? e.message : 'upload failed' })
-  }
 })
 
 const jwtAuth: MiddlewareHandler<{ Variables: Vars }> = async (c, next) => {
