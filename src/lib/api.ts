@@ -3,7 +3,6 @@
  * it as a Bearer token. All shapes come from shared/types so client and server
  * never drift.
  */
-import { upload } from '@vercel/blob/client'
 import type {
   AuthResponse,
   CreateTrade,
@@ -135,17 +134,31 @@ export const api = {
   patchSettings: (body: SettingsPatch) =>
     request<Settings>('/settings', { method: 'PATCH', body: JSON.stringify(body) }),
 
-  // Browser → Vercel Blob direct upload. The JWT rides in clientPayload because
-  // upload() can't set an Authorization header; the server verifies it.
+  // Upload a screenshot through our Node function (which streams it to Vercel
+  // Blob). Sends the raw file bytes with the JWT as a normal Bearer header.
   uploadScreenshot: async (file: File): Promise<string> => {
     if (!token) throw new ApiError(401, 'not authenticated')
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-    const blob = await upload(`screenshots/${Date.now()}-${safeName}`, file, {
-      access: 'public',
-      handleUploadUrl: '/api/blob/upload',
-      clientPayload: token,
+    if (file.size > 4 * 1024 * 1024) throw new ApiError(413, 'Image too large (max 4 MB)')
+    const res = await fetch(`/api/blob/upload?filename=${encodeURIComponent(file.name)}`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': file.type || 'application/octet-stream',
+      },
+      body: file,
     })
-    return blob.url
+    if (!res.ok) {
+      let message = res.statusText
+      try {
+        const body = (await res.json()) as { error?: string }
+        if (body.error) message = body.error
+      } catch {
+        /* ignore */
+      }
+      throw new ApiError(res.status, message)
+    }
+    const { url } = (await res.json()) as { url: string }
+    return url
   },
 }
 

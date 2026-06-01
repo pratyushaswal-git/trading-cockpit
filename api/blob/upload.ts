@@ -1,14 +1,15 @@
-import { Hono } from 'hono'
-import { handle } from '@hono/node-server/vercel'
-import { handleUpload, type HandleUploadBody } from '@vercel/blob/client'
-import { verifyJwt } from '../../src/server/auth'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { createHmac, timingSafeEqual } from 'node:crypto'
+import { put } from '@vercel/blob'
 
-// Standalone Node function (kept OFF the Edge runtime + out of the main API
-// function): @vercel/blob's server-side handleUpload pulls in Node core modules
-// (undici/stream) the Edge runtime can't provide. We use @hono/node-server's
-// Vercel adapter because Vercel's Node runtime hands functions a Node (req,res)
-// pair, not a Web Request — this adapter bridges the two.
+// Standalone Vercel Node function (the Edge runtime can't run @vercel/blob's
+// server upload). Deliberately built from only Node built-ins + the server
+// `@vercel/blob` entry — no jose, no @vercel/blob/client, no hono adapter —
+// to avoid the import-time crashes those caused on this runtime.
 export const config = { runtime: 'nodejs' }
+
+const MAX_BYTES = 4 * 1024 * 1024 // Vercel serverless body limit is ~4.5 MB
+const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 
 function env(key: string): string {
   const v = process.env[key]
@@ -16,41 +17,85 @@ function env(key: string): string {
   return v
 }
 
-const app = new Hono()
+function b64urlToBuf(s: string): Buffer {
+  return Buffer.from(s.replace(/-/g, '+').replace(/_/g, '/'), 'base64')
+}
+
+/** Minimal HS256 JWT verify (matches issueJwt in src/server/auth.ts) — no jose. */
+function verifyHS256(token: string, secret: string): void {
+  const parts = token.split('.')
+  if (parts.length !== 3) throw new Error('malformed token')
+  const [h, p, sig] = parts
+  const expected = createHmac('sha256', secret).update(`${h}.${p}`).digest()
+  const actual = b64urlToBuf(sig)
+  if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+    throw new Error('bad signature')
+  }
+  const payload = JSON.parse(b64urlToBuf(p).toString('utf8')) as {
+    exp?: number
+    iss?: string
+    aud?: string
+  }
+  if (payload.exp && Math.floor(Date.now() / 1000) > payload.exp) throw new Error('expired')
+  if (payload.iss !== 'cockpit' || payload.aud !== 'cockpit-app') throw new Error('bad claims')
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.statusCode = status
+  res.setHeader('content-type', 'application/json')
+  res.end(JSON.stringify(body))
+}
 
 /**
- * Mints a short-lived Vercel Blob client token so the browser can upload a
- * chart screenshot directly. `upload()` can't send an Authorization header, so
- * the JWT rides in `clientPayload` and is verified here before any token issues.
+ * Server-side screenshot upload: the browser POSTs the raw image bytes here with
+ * a Bearer JWT; we verify it, then stream the bytes into Vercel Blob via put().
  */
-app.post('*', async (c) => {
-  let body: HandleUploadBody
-  try {
-    body = (await c.req.json()) as HandleUploadBody
-  } catch {
-    return c.json({ error: 'invalid body' }, 400)
-  }
-  try {
-    const json = await handleUpload({
-      body,
-      request: c.req.raw,
-      onBeforeGenerateToken: async (_pathname, clientPayload) => {
-        if (!clientPayload) throw new Error('missing token')
-        await verifyJwt(clientPayload, env('JWT_SECRET')) // throws if invalid
-        return {
-          allowedContentTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-          maximumSizeInBytes: 8 * 1024 * 1024, // 8 MB
-          addRandomSuffix: true,
-        }
-      },
-      // Vercel Blob calls this once the upload finishes. The trade association is
-      // done client-side (PATCH /trades/:id), so there's nothing to persist here.
-      onUploadCompleted: async () => {},
-    })
-    return c.json(json)
-  } catch (e) {
-    return c.json({ error: e instanceof Error ? e.message : 'upload failed' }, 400)
-  }
-})
+export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if (req.method !== 'POST') return sendJson(res, 405, { error: 'method not allowed' })
 
-export default handle(app)
+  // auth
+  const header = req.headers['authorization']
+  const token = header?.startsWith('Bearer ') ? header.slice(7) : null
+  if (!token) return sendJson(res, 401, { error: 'missing token' })
+  try {
+    verifyHS256(token, env('JWT_SECRET'))
+  } catch {
+    return sendJson(res, 401, { error: 'invalid token' })
+  }
+
+  // content type
+  const contentType = (req.headers['content-type'] ?? '').split(';')[0].trim()
+  if (!ALLOWED.has(contentType)) return sendJson(res, 400, { error: 'unsupported image type' })
+
+  // read body (capped)
+  const chunks: Buffer[] = []
+  let total = 0
+  try {
+    for await (const chunk of req) {
+      const buf = chunk as Buffer
+      total += buf.length
+      if (total > MAX_BYTES) return sendJson(res, 413, { error: 'file too large (max 4 MB)' })
+      chunks.push(buf)
+    }
+  } catch {
+    return sendJson(res, 400, { error: 'failed to read upload' })
+  }
+  const body = Buffer.concat(chunks)
+  if (body.length === 0) return sendJson(res, 400, { error: 'empty upload' })
+
+  // filename
+  const url = new URL(req.url ?? '/', 'http://localhost')
+  const raw = url.searchParams.get('filename') ?? 'screenshot'
+  const safe = raw.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80)
+
+  try {
+    const blob = await put(`screenshots/${Date.now()}-${safe}`, body, {
+      access: 'public',
+      contentType,
+      addRandomSuffix: true,
+    })
+    return sendJson(res, 200, { url: blob.url })
+  } catch (e) {
+    return sendJson(res, 500, { error: e instanceof Error ? e.message : 'upload failed' })
+  }
+}
