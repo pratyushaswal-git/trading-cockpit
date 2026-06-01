@@ -68,7 +68,6 @@ export interface ApiTrade {
   status: 'open' | 'win' | 'loss' | 'breakeven'
   exitPrice: number | null
   realizedR: number | null
-  screenshotUrl: string | null
   notes: string | null
   followedPlan: boolean | null
   mistakeTags: string[] | null
@@ -133,33 +132,6 @@ export const api = {
   getSettings: () => request<Settings>('/settings'),
   patchSettings: (body: SettingsPatch) =>
     request<Settings>('/settings', { method: 'PATCH', body: JSON.stringify(body) }),
-
-  // Upload a screenshot through our Node function (which streams it to Vercel
-  // Blob). Sends the raw file bytes with the JWT as a normal Bearer header.
-  uploadScreenshot: async (file: File): Promise<string> => {
-    if (!token) throw new ApiError(401, 'not authenticated')
-    if (file.size > 4 * 1024 * 1024) throw new ApiError(413, 'Image too large (max 4 MB)')
-    const res = await fetch(`/api/blob/upload?filename=${encodeURIComponent(file.name)}`, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': file.type || 'application/octet-stream',
-      },
-      body: file,
-    })
-    if (!res.ok) {
-      let message = res.statusText
-      try {
-        const body = (await res.json()) as { error?: string }
-        if (body.error) message = body.error
-      } catch {
-        /* ignore */
-      }
-      throw new ApiError(res.status, message)
-    }
-    const { url } = (await res.json()) as { url: string }
-    return url
-  },
 }
 
 export { ApiError }

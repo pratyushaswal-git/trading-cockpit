@@ -90,7 +90,6 @@ export const UpdateTradeSchema = z
     mistakeTags: z.array(z.string()).max(40),
     lesson: z.string().max(1000),
     notes: z.string().max(2000),
-    screenshotUrl: z.string().url().nullable(),
   })
   .partial()
 export type UpdateTrade = z.infer<typeof UpdateTradeSchema>

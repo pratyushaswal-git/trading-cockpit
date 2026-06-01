@@ -94,7 +94,6 @@ export function LogPage() {
         status: 'open',
         exitPrice: null,
         realizedR: null,
-        screenshotUrl: null,
         notes: body.notes ?? null,
         followedPlan: null,
         mistakeTags: [],

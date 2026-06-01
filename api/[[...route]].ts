@@ -53,7 +53,6 @@ function serializeTrade(t: TradeRow) {
     status: t.status,
     exitPrice: n(t.exitPrice),
     realizedR: n(t.realizedR),
-    screenshotUrl: t.screenshotUrl,
     notes: t.notes,
     followedPlan: t.followedPlan,
     mistakeTags: t.mistakeTags,
@@ -224,7 +223,6 @@ app.patch('/trades/:id', async (c) => {
   if (input.mistakeTags !== undefined) set.mistakeTags = input.mistakeTags
   if (input.lesson !== undefined) set.lesson = input.lesson
   if (input.notes !== undefined) set.notes = input.notes
-  if (input.screenshotUrl !== undefined) set.screenshotUrl = input.screenshotUrl
   // any review field present marks it reviewed
   if (input.followedPlan !== undefined || input.lesson !== undefined || input.mistakeTags !== undefined) {
     set.reviewedAt = new Date()

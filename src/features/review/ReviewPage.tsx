@@ -61,16 +61,6 @@ function ReviewCard({ trade, mistakeTags }: { trade: ApiTrade; mistakeTags: stri
         </span>
       </div>
 
-      {trade.screenshotUrl && (
-        <a href={trade.screenshotUrl} target="_blank" rel="noreferrer">
-          <img
-            src={trade.screenshotUrl}
-            alt="Trade chart"
-            className="max-h-40 w-full rounded-lg border border-border object-cover"
-          />
-        </a>
-      )}
-
       <div>
         <div className="mb-1 text-xs uppercase tracking-wide text-ink-dim">Did you follow your plan?</div>
         <div className="grid grid-cols-2 gap-2">
