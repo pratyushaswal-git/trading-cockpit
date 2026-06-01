@@ -3,6 +3,13 @@ import { db } from './db'
 import { trades } from './schema'
 import type { TradeRow } from './schema'
 
+export interface GroupStat {
+  trades: number
+  winRate: number | null
+  avgR: number | null
+  totalR: number
+}
+
 export interface StatsResult {
   totalTrades: number
   closedTrades: number
@@ -10,14 +17,19 @@ export interface StatsResult {
   winRate: number | null
   avgR: number | null
   expectancy: number | null
+  profitFactor: number | null // gross win R / gross loss R
+  avgWin: number | null // mean realized R of winners
+  avgLoss: number | null // mean realized R of losers (negative)
+  largestWin: number | null
+  largestLoss: number | null
   ruleAdherence: number | null // followed_plan true / reviewed
   rulesBrokenOnLossesPct: number | null
   topMistake: { tag: string; count: number } | null
   revengeTrades: number
   cleanStreak: number
   equityCurve: { t: string; r: number }[] // cumulative realized R
-  byInstrument: Record<string, { trades: number; winRate: number | null; avgR: number | null }>
-  bySetup: Record<string, { trades: number; winRate: number | null; avgR: number | null }>
+  byInstrument: Record<string, GroupStat>
+  bySetup: Record<string, GroupStat>
 }
 
 const REVENGE_WINDOW_MIN = 30
@@ -102,6 +114,13 @@ export async function computeStats(userId: string): Promise<StatsResult> {
     else break
   }
 
+  // Profit factor + win/loss size profile
+  const grossWin = winR.reduce((a, b) => a + b, 0)
+  const grossLoss = Math.abs(lossR.reduce((a, b) => a + b, 0))
+  const profitFactor = grossLoss > 0 ? grossWin / grossLoss : null
+  const largestWin = winR.length ? Math.max(...winR) : null
+  const largestLoss = lossR.length ? Math.min(...lossR) : null
+
   // Equity curve: cumulative realized R over closed trades in time order.
   let cum = 0
   const equityCurve = closed
@@ -118,6 +137,11 @@ export async function computeStats(userId: string): Promise<StatsResult> {
     winRate,
     avgR,
     expectancy,
+    profitFactor,
+    avgWin: avg(winR),
+    avgLoss: avg(lossR),
+    largestWin,
+    largestLoss,
     ruleAdherence,
     rulesBrokenOnLossesPct,
     topMistake,
@@ -151,7 +175,7 @@ function countRevengeTrades(rows: TradeRow[]): number {
 function breakdown(
   rows: TradeRow[],
   keysOf: (r: TradeRow) => string[],
-): Record<string, { trades: number; winRate: number | null; avgR: number | null }> {
+): Record<string, GroupStat> {
   const groups = new Map<string, TradeRow[]>()
   for (const r of rows) {
     for (const k of keysOf(r)) {
@@ -159,11 +183,16 @@ function breakdown(
       groups.get(k)!.push(r)
     }
   }
-  const out: Record<string, { trades: number; winRate: number | null; avgR: number | null }> = {}
+  const out: Record<string, GroupStat> = {}
   for (const [k, g] of groups) {
     const w = g.filter((r) => r.status === 'win').length
     const rs = g.map((r) => num(r.realizedR)).filter((v): v is number => v != null)
-    out[k] = { trades: g.length, winRate: rate(w, g.length), avgR: avg(rs) }
+    out[k] = {
+      trades: g.length,
+      winRate: rate(w, g.length),
+      avgR: avg(rs),
+      totalR: rs.reduce((a, b) => a + b, 0),
+    }
   }
   return out
 }

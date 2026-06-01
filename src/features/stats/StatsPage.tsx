@@ -1,11 +1,23 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { Card, Spinner, StatCard } from '@/components/ui'
+import { Card, Spinner, StatCard, Tag } from '@/components/ui'
 import { formatPct, formatR } from '@/lib/format'
-import type { ApiStats } from '@/lib/api'
+import type { ApiStats, GroupStat } from '@/lib/api'
+
+type Range = 'week' | 'month' | 'all'
+const RANGES: { key: Range; label: string }[] = [
+  { key: 'week', label: '7D' },
+  { key: 'month', label: '30D' },
+  { key: 'all', label: 'All' },
+]
+
+const formatRatio = (v: number | null) => (v == null ? '—' : `${v.toFixed(2)}×`)
 
 export function StatsPage() {
   const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats })
+  const [range, setRange] = useState<Range>('all')
+
   if (stats.isLoading || !stats.data) return <Spinner label="Crunching stats…" />
   const s = stats.data
 
@@ -24,13 +36,33 @@ export function StatsPage() {
         <StatCard label="Win rate" value={formatPct(s.winRate)} />
         <StatCard label="Avg R" value={formatR(s.avgR)} tone={(s.avgR ?? 0) >= 0 ? 'win' : 'loss'} />
         <StatCard label="Expectancy" value={formatR(s.expectancy)} />
-        <StatCard label="Rule adherence" value={formatPct(s.ruleAdherence)} />
+        <StatCard
+          label="Profit factor"
+          value={formatRatio(s.profitFactor)}
+          tone={(s.profitFactor ?? 0) >= 1 ? 'win' : 'loss'}
+        />
       </div>
 
       <Card>
-        <div className="mb-2 text-xs uppercase tracking-wide text-ink-dim">Equity curve (cumulative R)</div>
-        <EquityCurve points={s.equityCurve} />
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs uppercase tracking-wide text-ink-dim">Equity curve (R)</span>
+          <div className="flex gap-1.5">
+            {RANGES.map((r) => (
+              <Tag key={r.key} active={range === r.key} onClick={() => setRange(r.key)}>
+                {r.label}
+              </Tag>
+            ))}
+          </div>
+        </div>
+        <EquityCurve points={windowCurve(s.equityCurve, range)} />
       </Card>
+
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard label="Avg win" value={formatR(s.avgWin)} tone="win" />
+        <StatCard label="Avg loss" value={formatR(s.avgLoss)} tone="loss" />
+        <StatCard label="Largest win" value={formatR(s.largestWin)} tone="win" />
+        <StatCard label="Largest loss" value={formatR(s.largestLoss)} tone="loss" />
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <StatCard
@@ -56,14 +88,20 @@ export function StatsPage() {
   )
 }
 
-function Breakdown({
-  title,
-  data,
-}: {
-  title: string
-  data: ApiStats['byInstrument']
-}) {
-  const entries = Object.entries(data)
+/** Slice the all-time cumulative-R curve to a recent window, rebased to 0 at the window start. */
+function windowCurve(points: ApiStats['equityCurve'], range: Range): ApiStats['equityCurve'] {
+  if (range === 'all' || points.length === 0) return points
+  const days = range === 'week' ? 7 : 30
+  const cutoff = Date.now() - days * 86_400_000
+  const firstIdx = points.findIndex((p) => Date.parse(p.t) >= cutoff)
+  if (firstIdx === -1) return []
+  const baseline = firstIdx > 0 ? points[firstIdx - 1].r : 0
+  return points.slice(firstIdx).map((p) => ({ t: p.t, r: p.r - baseline }))
+}
+
+function Breakdown({ title, data }: { title: string; data: Record<string, GroupStat> }) {
+  // sort by trade count desc so the most-traded groups lead
+  const entries = Object.entries(data).sort((a, b) => b[1].trades - a[1].trades)
   if (entries.length === 0) return null
   return (
     <Card className="space-y-2">
@@ -72,7 +110,8 @@ function Breakdown({
         <div key={key} className="flex items-center justify-between text-sm">
           <span className="text-ink">{key}</span>
           <span className="num text-ink-dim">
-            {v.trades} · {formatPct(v.winRate)} · {formatR(v.avgR)}
+            {v.trades} · {formatPct(v.winRate)} ·{' '}
+            <span className={v.totalR >= 0 ? 'text-win' : 'text-loss'}>{formatR(v.totalR)}</span>
           </span>
         </div>
       ))}
@@ -82,7 +121,7 @@ function Breakdown({
 
 function EquityCurve({ points }: { points: { t: string; r: number }[] }) {
   if (points.length < 2) {
-    return <div className="py-8 text-center text-sm text-ink-faint">Close a few trades to see your curve.</div>
+    return <div className="py-8 text-center text-sm text-ink-faint">Not enough closed trades in this range.</div>
   }
   const w = 320
   const h = 120
@@ -94,20 +133,27 @@ function EquityCurve({ points }: { points: { t: string; r: number }[] }) {
   const y = (r: number) => h - ((r - min) / span) * h
   const d = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${x(i).toFixed(1)} ${y(p.r).toFixed(1)}`).join(' ')
   const zeroY = y(0)
+  const last = points[points.length - 1].r
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="none">
-      <line x1="0" y1={zeroY} x2={w} y2={zeroY} stroke="var(--border)" strokeWidth="1" />
-      <path
-        d={d}
-        fill="none"
-        stroke="var(--gold)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        style={{ strokeDasharray: 1000, strokeDashoffset: 1000, animation: 'cockpit-draw 1.1s ease forwards' }}
-      />
-      <style>{`@keyframes cockpit-draw { to { stroke-dashoffset: 0; } }`}</style>
-    </svg>
+    <>
+      <svg viewBox={`0 0 ${w} ${h}`} className="w-full" preserveAspectRatio="none">
+        <line x1="0" y1={zeroY} x2={w} y2={zeroY} stroke="var(--border)" strokeWidth="1" />
+        <path
+          d={d}
+          fill="none"
+          stroke="var(--gold)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          style={{ strokeDasharray: 1000, strokeDashoffset: 1000, animation: 'cockpit-draw 1.1s ease forwards' }}
+        />
+        <style>{`@keyframes cockpit-draw { to { stroke-dashoffset: 0; } }`}</style>
+      </svg>
+      <div className="mt-1 text-right num text-sm">
+        <span className="text-ink-dim">net </span>
+        <span className={last >= 0 ? 'text-win' : 'text-loss'}>{formatR(last)}</span>
+      </div>
+    </>
   )
 }

@@ -78,6 +78,13 @@ export interface ApiTrade {
   closedAt: string | null
 }
 
+export interface GroupStat {
+  trades: number
+  winRate: number | null
+  avgR: number | null
+  totalR: number
+}
+
 export interface ApiStats {
   totalTrades: number
   closedTrades: number
@@ -85,14 +92,19 @@ export interface ApiStats {
   winRate: number | null
   avgR: number | null
   expectancy: number | null
+  profitFactor: number | null
+  avgWin: number | null
+  avgLoss: number | null
+  largestWin: number | null
+  largestLoss: number | null
   ruleAdherence: number | null
   rulesBrokenOnLossesPct: number | null
   topMistake: { tag: string; count: number } | null
   revengeTrades: number
   cleanStreak: number
   equityCurve: { t: string; r: number }[]
-  byInstrument: Record<string, { trades: number; winRate: number | null; avgR: number | null }>
-  bySetup: Record<string, { trades: number; winRate: number | null; avgR: number | null }>
+  byInstrument: Record<string, GroupStat>
+  bySetup: Record<string, GroupStat>
 }
 
 export const api = {
