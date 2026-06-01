@@ -23,7 +23,10 @@ import {
   type Direction,
 } from '../shared/types'
 
-export const config = { runtime: 'edge' }
+// Node.js runtime (not edge): @vercel/blob's server-side handleUpload pulls in
+// Node core modules (undici/stream/crypto) that the Edge runtime doesn't provide.
+// Neon HTTP driver, jose, hono and crypto.subtle all work on Node 20+.
+export const config = { runtime: 'nodejs' }
 
 function env(key: string): string {
   const v = process.env[key]
