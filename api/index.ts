@@ -218,20 +218,58 @@ app.patch('/trades/:id', async (c) => {
   const id = c.req.param('id')
   const input = UpdateTradeSchema.parse(await c.req.json())
 
+  // fetch current row first so we can re-derive planned R:R from merged plan fields
+  const [current] = await db
+    .select()
+    .from(trades)
+    .where(and(eq(trades.id, id), eq(trades.userId, userId)))
+  if (!current) return c.json({ error: 'not found' }, 404)
+
+  const num = (v: string | null) => (v == null ? null : Number(v))
+  const numStr = (v: number | null | undefined) => (v != null ? String(v) : null)
+
   const set: Partial<TradeRow> = {}
+  // outcome / review
   if (input.status !== undefined) {
     set.status = input.status
-    if (input.status !== 'open' && set.closedAt === undefined) set.closedAt = new Date()
+    if (input.status !== 'open') set.closedAt = current.closedAt ?? new Date()
   }
-  if (input.exitPrice !== undefined) set.exitPrice = input.exitPrice != null ? String(input.exitPrice) : null
-  if (input.realizedR !== undefined) set.realizedR = input.realizedR != null ? String(input.realizedR) : null
+  if (input.exitPrice !== undefined) set.exitPrice = numStr(input.exitPrice)
+  if (input.realizedR !== undefined) set.realizedR = numStr(input.realizedR)
   if (input.followedPlan !== undefined) set.followedPlan = input.followedPlan
   if (input.mistakeTags !== undefined) set.mistakeTags = input.mistakeTags
   if (input.lesson !== undefined) set.lesson = input.lesson
   if (input.notes !== undefined) set.notes = input.notes
-  // any review field present marks it reviewed
   if (input.followedPlan !== undefined || input.lesson !== undefined || input.mistakeTags !== undefined) {
     set.reviewedAt = new Date()
+  }
+  // editable plan / context
+  if (input.instrument !== undefined) set.instrument = input.instrument
+  if (input.direction !== undefined) set.direction = input.direction
+  if (input.setup !== undefined) set.setup = input.setup
+  if (input.strategy !== undefined) set.strategy = input.strategy
+  if (input.timeframe !== undefined) set.timeframe = input.timeframe
+  if (input.entry !== undefined) set.entry = String(input.entry)
+  if (input.stopLoss !== undefined) set.stopLoss = numStr(input.stopLoss)
+  if (input.takeProfit !== undefined) set.takeProfit = numStr(input.takeProfit)
+  if (input.riskPct !== undefined) set.riskPct = numStr(input.riskPct)
+  if (input.emotion !== undefined) set.emotion = input.emotion
+  if (input.session !== undefined) set.session = input.session
+
+  // recompute planned R:R if any plan input changed, using merged values
+  const planTouched =
+    input.direction !== undefined ||
+    input.entry !== undefined ||
+    input.stopLoss !== undefined ||
+    input.takeProfit !== undefined
+  if (planTouched) {
+    const rr = plannedRR({
+      direction: (input.direction ?? current.direction) as Direction,
+      entry: input.entry ?? Number(current.entry),
+      stopLoss: input.stopLoss !== undefined ? input.stopLoss : num(current.stopLoss),
+      takeProfit: input.takeProfit !== undefined ? input.takeProfit : num(current.takeProfit),
+    })
+    set.plannedRr = rr != null ? String(rr) : null
   }
 
   const [row] = await db
@@ -240,7 +278,6 @@ app.patch('/trades/:id', async (c) => {
     .where(and(eq(trades.id, id), eq(trades.userId, userId)))
     .returning()
 
-  if (!row) return c.json({ error: 'not found' }, 404)
   return c.json(serializeTrade(row))
 })
 

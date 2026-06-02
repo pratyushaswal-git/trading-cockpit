@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Card, Spinner, StatCard, Tag } from '@/components/ui'
 import { formatPct, formatR } from '@/lib/format'
+import { shareSummary } from '@/lib/shareCard'
+import { toast } from '@/lib/toast'
+import { haptics } from '@/lib/telegram'
 import type { ApiStats, GroupStat } from '@/lib/api'
 
 type Range = 'week' | 'month' | 'all'
@@ -36,9 +39,23 @@ export function StatsPage() {
     )
   }
 
+  async function onShare() {
+    try {
+      haptics.impact('light')
+      await shareSummary(s)
+    } catch {
+      toast('Could not create summary image', 'error')
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-lg text-ink">Stats</h1>
+      <div className="flex items-center justify-between">
+        <h1 className="font-display text-lg text-ink">Stats</h1>
+        <button onClick={onShare} className="py-1 text-sm text-gold">
+          Share
+        </button>
+      </div>
 
       <StatCard
         label="Discipline score"

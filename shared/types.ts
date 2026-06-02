@@ -96,13 +96,26 @@ export type CreateTrade = z.infer<typeof CreateTradeSchema>
 // outcome + review updates
 export const UpdateTradeSchema = z
   .object({
+    // outcome / review
     status: TradeStatus,
-    exitPrice: z.number().optional(),
-    realizedR: z.number().optional(),
+    exitPrice: z.number().nullable(),
+    realizedR: z.number().nullable(),
     followedPlan: z.boolean(),
     mistakeTags: z.array(z.string()).max(40),
     lesson: z.string().max(1000),
     notes: z.string().max(2000),
+    // editable plan / context (fix mistakes after logging)
+    instrument: z.string().min(1).max(20),
+    direction: Direction,
+    setup: z.array(SetupTag),
+    strategy: z.string().max(40).nullable(),
+    timeframe: z.string().max(10).nullable(),
+    entry: z.number(),
+    stopLoss: z.number().nullable(),
+    takeProfit: z.number().nullable(),
+    riskPct: z.number().min(0).max(100).nullable(),
+    emotion: z.string().max(20).nullable(),
+    session: z.string().max(20).nullable(),
   })
   .partial()
 export type UpdateTrade = z.infer<typeof UpdateTradeSchema>

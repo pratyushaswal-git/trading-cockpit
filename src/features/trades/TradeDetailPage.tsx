@@ -4,9 +4,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { haptics, confirmDialog } from '@/lib/telegram'
 import { toast } from '@/lib/toast'
-import { Button, Card, Field, Spinner } from '@/components/ui'
+import { Button, Card, Field, Spinner, Tag } from '@/components/ui'
 import { formatPrice, formatR, formatRR } from '@/lib/format'
-import { realizedRFromExit, type Direction, type TradeStatus } from '@shared/types'
+import {
+  Emotion,
+  SetupTag,
+  realizedRFromExit,
+  type Direction,
+  type TradeStatus,
+  type UpdateTrade,
+} from '@shared/types'
+import type { ApiTrade } from '@/lib/api'
 
 const CLOSE_OUTCOMES: TradeStatus[] = ['win', 'loss', 'breakeven']
 
@@ -20,6 +28,7 @@ export function TradeDetailPage() {
 
   const [exitPrice, setExitPrice] = useState('')
   const [realizedR, setRealizedR] = useState('')
+  const [editing, setEditing] = useState(false)
 
   // Prefill the close form from the trade (so closed trades stay editable).
   useEffect(() => {
@@ -86,37 +95,46 @@ export function TradeDetailPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-lg text-ink">
-        {trade.instrument} <span className="text-ink-dim">· {trade.direction}</span>
-        {trade.strategy && <span className="ml-2 text-sm text-gold">{trade.strategy}</span>}
-      </h1>
+      <div className="flex items-start justify-between gap-2">
+        <h1 className="font-display text-lg text-ink">
+          {trade.instrument} <span className="text-ink-dim">· {trade.direction}</span>
+          {trade.strategy && <span className="ml-2 text-sm text-gold">{trade.strategy}</span>}
+        </h1>
+        <button onClick={() => setEditing((e) => !e)} className="shrink-0 py-1 text-sm text-gold">
+          {editing ? 'Cancel' : 'Edit'}
+        </button>
+      </div>
 
-      <Card className="grid grid-cols-3 gap-3 text-center">
-        <div>
-          <div className="text-xs text-ink-dim">Entry</div>
-          <div className="num text-ink">{formatPrice(trade.entry)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-ink-dim">Stop</div>
-          <div className="num text-ink">{formatPrice(trade.stopLoss)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-ink-dim">Target</div>
-          <div className="num text-ink">{formatPrice(trade.takeProfit)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-ink-dim">Planned</div>
-          <div className="num text-gold">{formatRR(trade.plannedRr)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-ink-dim">Setup</div>
-          <div className="text-ink">{trade.setup.join(', ') || '—'}</div>
-        </div>
-        <div>
-          <div className="text-xs text-ink-dim">Session</div>
-          <div className="text-ink">{trade.session ?? '—'}</div>
-        </div>
-      </Card>
+      {editing ? (
+        <TradeEditForm trade={trade} onDone={() => setEditing(false)} />
+      ) : (
+        <Card className="grid grid-cols-3 gap-3 text-center">
+          <div>
+            <div className="text-xs text-ink-dim">Entry</div>
+            <div className="num text-ink">{formatPrice(trade.entry)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-ink-dim">Stop</div>
+            <div className="num text-ink">{formatPrice(trade.stopLoss)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-ink-dim">Target</div>
+            <div className="num text-ink">{formatPrice(trade.takeProfit)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-ink-dim">Planned</div>
+            <div className="num text-gold">{formatRR(trade.plannedRr)}</div>
+          </div>
+          <div>
+            <div className="text-xs text-ink-dim">Setup</div>
+            <div className="text-ink">{trade.setup.join(', ') || '—'}</div>
+          </div>
+          <div>
+            <div className="text-xs text-ink-dim">Emotion</div>
+            <div className="text-ink">{trade.emotion ?? '—'}</div>
+          </div>
+        </Card>
+      )}
 
       <section className="space-y-3">
         <h2 className="text-xs uppercase tracking-wide text-ink-dim">
@@ -166,5 +184,113 @@ export function TradeDetailPage() {
         Delete trade
       </button>
     </div>
+  )
+}
+
+/** Edit a trade's plan/context after logging (fix mistakes). Recomputes R:R server-side. */
+function TradeEditForm({ trade, onDone }: { trade: ApiTrade; onDone: () => void }) {
+  const qc = useQueryClient()
+  const [instrument, setInstrument] = useState(trade.instrument)
+  const [direction, setDirection] = useState<Direction>(trade.direction)
+  const [entry, setEntry] = useState(trade.entry != null ? String(trade.entry) : '')
+  const [stopLoss, setStopLoss] = useState(trade.stopLoss != null ? String(trade.stopLoss) : '')
+  const [takeProfit, setTakeProfit] = useState(trade.takeProfit != null ? String(trade.takeProfit) : '')
+  const [riskPct, setRiskPct] = useState(trade.riskPct != null ? String(trade.riskPct) : '')
+  const [timeframe, setTimeframe] = useState(trade.timeframe ?? '')
+  const [setup, setSetup] = useState<string[]>(trade.setup)
+  const [emotion, setEmotion] = useState<string>(trade.emotion ?? '')
+  const [notes, setNotes] = useState(trade.notes ?? '')
+
+  const save = useMutation({
+    mutationFn: () => {
+      const body: UpdateTrade = {
+        instrument,
+        direction,
+        setup: setup as UpdateTrade['setup'],
+        timeframe: timeframe || null,
+        entry: Number(entry),
+        stopLoss: stopLoss ? Number(stopLoss) : null,
+        takeProfit: takeProfit ? Number(takeProfit) : null,
+        riskPct: riskPct ? Number(riskPct) : null,
+        emotion: emotion || null,
+        notes,
+      }
+      return api.updateTrade(trade.id, body)
+    },
+    onSuccess: () => {
+      haptics.success()
+      qc.invalidateQueries({ queryKey: ['trades'] })
+      qc.invalidateQueries({ queryKey: ['stats'] })
+      toast('Trade updated', 'success')
+      onDone()
+    },
+    onError: (e) => {
+      haptics.error()
+      toast(e instanceof Error ? e.message : 'Could not update trade', 'error')
+    },
+  })
+
+  return (
+    <section className="space-y-3 rounded-2xl border border-border bg-surface p-4">
+      <div className="grid grid-cols-2 gap-2">
+        <Tag active={direction === 'long'} onClick={() => setDirection('long')}>
+          Long
+        </Tag>
+        <Tag active={direction === 'short'} onClick={() => setDirection('short')}>
+          Short
+        </Tag>
+      </div>
+      <Field label="Instrument" value={instrument} onChange={(e) => setInstrument(e.target.value)} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Entry" inputMode="decimal" value={entry} onChange={(e) => setEntry(e.target.value)} />
+        <Field label="Timeframe" value={timeframe} onChange={(e) => setTimeframe(e.target.value)} />
+        <Field label="Stop loss" inputMode="decimal" value={stopLoss} onChange={(e) => setStopLoss(e.target.value)} />
+        <Field label="Take profit" inputMode="decimal" value={takeProfit} onChange={(e) => setTakeProfit(e.target.value)} />
+        <Field label="Risk %" inputMode="decimal" value={riskPct} onChange={(e) => setRiskPct(e.target.value)} />
+      </div>
+      <div>
+        <div className="mb-1 text-xs uppercase tracking-wide text-ink-dim">Setup</div>
+        <div className="flex flex-wrap gap-2">
+          {SetupTag.options.map((s) => (
+            <Tag
+              key={s}
+              active={setup.includes(s)}
+              onClick={() =>
+                setSetup((cur) => (cur.includes(s) ? cur.filter((x) => x !== s) : [...cur, s]))
+              }
+            >
+              {s}
+            </Tag>
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1 text-xs uppercase tracking-wide text-ink-dim">Emotion</div>
+        <div className="flex flex-wrap gap-2">
+          {Emotion.options.map((em) => (
+            <Tag
+              key={em}
+              active={emotion === em}
+              tone={em === 'FOMO' || em === 'Revenge' ? 'warn' : 'default'}
+              onClick={() => setEmotion(em)}
+            >
+              {em}
+            </Tag>
+          ))}
+        </div>
+      </div>
+      <label className="block">
+        <span className="mb-1 block text-xs uppercase tracking-wide text-ink-dim">Notes</span>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows={2}
+          className="w-full rounded-xl border border-border bg-surface-2 px-3 py-3 text-ink outline-none focus:border-gold-dim"
+        />
+      </label>
+      <Button className="w-full" disabled={save.isPending || !entry} onClick={() => save.mutate()}>
+        {save.isPending ? 'Saving…' : 'Save changes'}
+      </Button>
+    </section>
   )
 }
