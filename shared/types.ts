@@ -46,6 +46,14 @@ export const DEFAULT_MISTAKE_TAGS = [
   'Let loser run',
 ] as const
 
+// ---------- strategy presets ----------
+export const StrategySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(40),
+  rules: z.array(z.string().min(1)).max(20),
+})
+export type Strategy = z.infer<typeof StrategySchema>
+
 // ---------- settings ----------
 export const SettingsSchema = z.object({
   timezone: z.string().min(1),
@@ -54,6 +62,7 @@ export const SettingsSchema = z.object({
   weeklyDay: z.number().int().min(0).max(6),
   weeklyHour: z.number().int().min(0).max(23),
   instruments: z.array(z.string().min(1).max(20)).max(30),
+  strategies: z.array(StrategySchema).max(20),
   checklistRules: z.array(z.string().min(1)).max(20),
   mistakeTags: z.array(z.string().min(1)).max(40),
 })
@@ -71,6 +80,7 @@ export const CreateTradeSchema = z.object({
   instrument: z.string().min(1).max(20),
   direction: Direction,
   setup: z.array(SetupTag).default([]),
+  strategy: z.string().max(40).optional(),
   timeframe: z.string().max(10).optional(),
   entry: z.number(),
   stopLoss: z.number().optional(),

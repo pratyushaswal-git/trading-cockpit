@@ -73,6 +73,7 @@ export function TradeDetailPage() {
     <div className="space-y-4">
       <h1 className="font-display text-lg text-ink">
         {trade.instrument} <span className="text-ink-dim">· {trade.direction}</span>
+        {trade.strategy && <span className="ml-2 text-sm text-gold">{trade.strategy}</span>}
       </h1>
 
       <Card className="grid grid-cols-3 gap-3 text-center">

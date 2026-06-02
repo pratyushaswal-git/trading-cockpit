@@ -54,6 +54,7 @@ export interface ApiTrade {
   instrument: string
   direction: 'long' | 'short'
   setup: string[]
+  strategy: string | null
   timeframe: string | null
   entry: number | null
   stopLoss: number | null
@@ -104,6 +105,7 @@ export interface ApiStats {
   equityCurve: { t: string; r: number }[]
   byInstrument: Record<string, GroupStat>
   bySetup: Record<string, GroupStat>
+  byStrategy: Record<string, GroupStat>
 }
 
 export const api = {

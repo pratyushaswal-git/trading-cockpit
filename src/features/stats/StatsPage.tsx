@@ -82,6 +82,7 @@ export function StatsPage() {
         </Card>
       )}
 
+      <Breakdown title="By strategy" data={s.byStrategy} />
       <Breakdown title="By instrument" data={s.byInstrument} />
       <Breakdown title="By setup" data={s.bySetup} />
     </div>

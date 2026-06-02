@@ -30,6 +30,7 @@ export interface StatsResult {
   equityCurve: { t: string; r: number }[] // cumulative realized R
   byInstrument: Record<string, GroupStat>
   bySetup: Record<string, GroupStat>
+  byStrategy: Record<string, GroupStat>
 }
 
 const REVENGE_WINDOW_MIN = 30
@@ -150,6 +151,7 @@ export async function computeStats(userId: string): Promise<StatsResult> {
     equityCurve,
     byInstrument: breakdown(closed, (r) => [r.instrument]),
     bySetup: breakdown(closed, (r) => r.setup ?? []),
+    byStrategy: breakdown(closed, (r) => (r.strategy ? [r.strategy] : [])),
   }
 }
 

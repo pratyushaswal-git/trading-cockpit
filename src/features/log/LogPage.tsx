@@ -33,21 +33,29 @@ export function LogPage() {
   const qc = useQueryClient()
   const settings = useQuery({ queryKey: ['settings'], queryFn: api.getSettings })
 
-  const rules = settings.data?.checklistRules?.length
-    ? settings.data.checklistRules
-    : [...DEFAULT_CHECKLIST_RULES]
   const instruments = settings.data?.instruments?.length
     ? settings.data.instruments
     : [...DEFAULT_INSTRUMENTS]
+  const strategies = settings.data?.strategies ?? []
 
   const [checklist, setChecklist] = useState<Checklist>({})
   const [instrument, setInstrument] = useState(instruments[0])
+  const [strategyId, setStrategyId] = useState<string | null>(null)
 
   // keep the selected instrument valid once the user's list loads
   useEffect(() => {
     if (!instruments.includes(instrument)) setInstrument(instruments[0])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settings.data?.instruments])
+
+  // A picked strategy supplies its own checklist; otherwise use the default rules.
+  const activeStrategy = strategies.find((s) => s.id === strategyId) ?? null
+  const rules = activeStrategy
+    ? activeStrategy.rules
+    : settings.data?.checklistRules?.length
+      ? settings.data.checklistRules
+      : [...DEFAULT_CHECKLIST_RULES]
+
   const [direction, setDirection] = useState<Direction>('long')
   const [setup, setSetup] = useState<string[]>([])
   const [timeframe, setTimeframe] = useState('15m')
@@ -84,6 +92,7 @@ export function LogPage() {
         instrument: body.instrument,
         direction: body.direction,
         setup: body.setup,
+        strategy: body.strategy ?? null,
         timeframe: body.timeframe ?? null,
         entry: body.entry,
         stopLoss: body.stopLoss ?? null,
@@ -146,6 +155,7 @@ export function LogPage() {
       instrument,
       direction,
       setup: setup as CreateTrade['setup'],
+      strategy: activeStrategy?.name,
       timeframe,
       entry: Number(entry),
       stopLoss: stopLoss ? Number(stopLoss) : undefined,
@@ -163,6 +173,23 @@ export function LogPage() {
   return (
     <div className="space-y-5 pb-4">
       <h1 className="font-display text-lg text-ink">Log a Trade</h1>
+
+      {/* Strategy preset picker (only if the user has defined any) */}
+      {strategies.length > 0 && (
+        <section>
+          <div className="mb-1 text-xs uppercase tracking-wide text-ink-dim">Strategy</div>
+          <div className="flex flex-wrap gap-2">
+            <Tag active={strategyId === null} onClick={() => setStrategyId(null)}>
+              Default
+            </Tag>
+            {strategies.map((s) => (
+              <Tag key={s.id} active={strategyId === s.id} onClick={() => setStrategyId(s.id)}>
+                {s.name}
+              </Tag>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Gate */}
       <section className="space-y-2">

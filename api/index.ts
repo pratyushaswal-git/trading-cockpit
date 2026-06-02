@@ -40,6 +40,7 @@ function serializeTrade(t: TradeRow) {
     instrument: t.instrument,
     direction: t.direction,
     setup: t.setup,
+    strategy: t.strategy,
     timeframe: t.timeframe,
     entry: n(t.entry),
     stopLoss: n(t.stopLoss),
@@ -72,6 +73,7 @@ function serializeSettings(u: UserRow) {
     weeklyDay: u.weeklyDay,
     weeklyHour: u.weeklyHour,
     instruments: u.instruments,
+    strategies: u.strategies,
     checklistRules: u.checklistRules,
     mistakeTags: u.mistakeTags,
   }
@@ -191,6 +193,7 @@ app.post('/trades', async (c) => {
       instrument: input.instrument,
       direction: input.direction,
       setup: input.setup,
+      strategy: input.strategy ?? null,
       timeframe: input.timeframe ?? null,
       entry: String(input.entry),
       stopLoss: input.stopLoss != null ? String(input.stopLoss) : null,
@@ -276,6 +279,7 @@ app.patch('/settings', async (c) => {
   if (input.weeklyDay !== undefined) set.weeklyDay = input.weeklyDay
   if (input.weeklyHour !== undefined) set.weeklyHour = input.weeklyHour
   if (input.instruments !== undefined) set.instruments = input.instruments
+  if (input.strategies !== undefined) set.strategies = input.strategies
   if (input.checklistRules !== undefined) set.checklistRules = input.checklistRules
   if (input.mistakeTags !== undefined) set.mistakeTags = input.mistakeTags
 

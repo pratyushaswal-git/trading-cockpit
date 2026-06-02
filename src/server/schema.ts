@@ -12,7 +12,7 @@ import {
   index,
 } from 'drizzle-orm/pg-core'
 import { sql } from 'drizzle-orm'
-import type { Checklist } from '@shared/types'
+import type { Checklist, Strategy } from '@shared/types'
 
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -25,6 +25,7 @@ export const users = pgTable('users', {
   weeklyDay: smallint('weekly_day').notNull().default(0),
   weeklyHour: smallint('weekly_hour').notNull().default(20),
   instruments: jsonb('instruments').$type<string[]>().notNull().default(sql`'["XAUUSD","BTCUSD"]'::jsonb`),
+  strategies: jsonb('strategies').$type<Strategy[]>().notNull().default(sql`'[]'::jsonb`),
   checklistRules: jsonb('checklist_rules').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   mistakeTags: jsonb('mistake_tags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   lastNightlyPingOn: date('last_nightly_ping_on'),
@@ -44,6 +45,7 @@ export const trades = pgTable(
     direction: text('direction').notNull(), // 'long' | 'short'
     setup: text('setup').array().notNull().default(sql`'{}'::text[]`), // BOS / CHoCH / OB
     timeframe: text('timeframe'),
+    strategy: text('strategy'), // optional name of the strategy preset used
     entry: numeric('entry').notNull(),
     stopLoss: numeric('stop_loss'),
     takeProfit: numeric('take_profit'),
