@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { haptics } from '@/lib/telegram'
+import { haptics, confirmDialog } from '@/lib/telegram'
+import { toast } from '@/lib/toast'
 import { Button, Card, Field, Spinner } from '@/components/ui'
 import { formatPrice, formatR, formatRR } from '@/lib/format'
 import { realizedRFromExit, type Direction, type TradeStatus } from '@shared/types'
@@ -54,15 +55,29 @@ export function TradeDetailPage() {
       qc.invalidateQueries({ queryKey: ['stats'] })
       navigate('/trades')
     },
+    onError: (e) => {
+      haptics.error()
+      toast(e instanceof Error ? e.message : 'Could not save outcome', 'error')
+    },
   })
 
   const remove = useMutation({
     mutationFn: () => api.deleteTrade(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trades'] })
+      qc.invalidateQueries({ queryKey: ['stats'] })
+      toast('Trade deleted', 'success')
       navigate('/trades')
     },
+    onError: (e) => {
+      haptics.error()
+      toast(e instanceof Error ? e.message : 'Could not delete trade', 'error')
+    },
   })
+
+  async function confirmDelete() {
+    if (await confirmDialog('Delete this trade? This cannot be undone.')) remove.mutate()
+  }
 
   if (trades.isLoading) return <Spinner />
   if (!trade) return <p className="py-12 text-center text-sm text-ink-dim">Trade not found.</p>
@@ -147,7 +162,7 @@ export function TradeDetailPage() {
 
       {trade.notes && <Card className="text-sm text-ink-dim">{trade.notes}</Card>}
 
-      <button onClick={() => remove.mutate()} className="w-full py-2 text-sm text-loss/70">
+      <button onClick={confirmDelete} disabled={remove.isPending} className="w-full py-2 text-sm text-loss/70">
         Delete trade
       </button>
     </div>

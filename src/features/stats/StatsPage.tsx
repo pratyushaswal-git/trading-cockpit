@@ -21,6 +21,21 @@ export function StatsPage() {
   if (stats.isLoading || !stats.data) return <Spinner label="Crunching stats…" />
   const s = stats.data
 
+  if (s.totalTrades === 0) {
+    return (
+      <div className="space-y-4">
+        <h1 className="font-display text-lg text-ink">Stats</h1>
+        <Card className="space-y-1 text-center">
+          <div className="font-display text-ink">No stats yet</div>
+          <p className="text-sm text-ink-dim">
+            Log and close a few trades — your discipline score, win rate, expectancy and equity
+            curve will build up here.
+          </p>
+        </Card>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-4">
       <h1 className="font-display text-lg text-ink">Stats</h1>

@@ -1,4 +1,9 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+  SelectHTMLAttributes,
+} from 'react'
 
 function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(' ')
@@ -97,6 +102,28 @@ export function Field({
         {...props}
       />
       {hint && <span className="mt-1 block text-xs text-ink-faint">{hint}</span>}
+    </label>
+  )
+}
+
+export function Select({
+  label,
+  children,
+  className,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs uppercase tracking-wide text-ink-dim">{label}</span>
+      <select
+        className={cx(
+          'w-full appearance-none rounded-xl border border-border bg-surface-2 px-3 py-3 text-ink outline-none focus:border-gold-dim',
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </select>
     </label>
   )
 }

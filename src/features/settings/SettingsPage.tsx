@@ -2,8 +2,26 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { haptics } from '@/lib/telegram'
-import { Button, Card, Field, Spinner } from '@/components/ui'
+import { toast } from '@/lib/toast'
+import { Button, Card, Field, Select, Spinner } from '@/components/ui'
 import type { Settings, Strategy } from '@shared/types'
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const HOURS = Array.from({ length: 24 }, (_, h) => h)
+const COMMON_TZS = [
+  'Asia/Kolkata',
+  'Asia/Dubai',
+  'Asia/Singapore',
+  'Asia/Tokyo',
+  'Europe/London',
+  'Europe/Berlin',
+  'America/New_York',
+  'America/Chicago',
+  'America/Los_Angeles',
+  'Australia/Sydney',
+  'UTC',
+]
+const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`
 
 export function SettingsPage() {
   const qc = useQueryClient()
@@ -19,6 +37,11 @@ export function SettingsPage() {
     onSuccess: () => {
       haptics.success()
       qc.invalidateQueries({ queryKey: ['settings'] })
+      toast('Settings saved', 'success')
+    },
+    onError: (e) => {
+      haptics.error()
+      toast(e instanceof Error ? e.message : 'Could not save settings', 'error')
     },
   })
 
@@ -38,30 +61,55 @@ export function SettingsPage() {
           value={String(draft.maxRiskPct)}
           onChange={(e) => set('maxRiskPct', Number(e.target.value) || 0)}
         />
-        <Field
+        <Select
           label="Timezone"
           value={draft.timezone}
           onChange={(e) => set('timezone', e.target.value)}
-        />
-        <Field
-          label="Nightly review hour (0–23, local)"
-          inputMode="numeric"
+        >
+          {/* keep the user's current tz selectable even if it's not in the common list */}
+          {!COMMON_TZS.includes(draft.timezone) && (
+            <option value={draft.timezone}>{draft.timezone}</option>
+          )}
+          {COMMON_TZS.map((tz) => (
+            <option key={tz} value={tz}>
+              {tz}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="Nightly review time (local)"
           value={String(draft.reviewHour)}
-          onChange={(e) => set('reviewHour', Math.min(23, Math.max(0, Number(e.target.value) || 0)))}
-        />
+          onChange={(e) => set('reviewHour', Number(e.target.value))}
+        >
+          {HOURS.map((h) => (
+            <option key={h} value={h}>
+              {hourLabel(h)}
+            </option>
+          ))}
+        </Select>
         <div className="grid grid-cols-2 gap-3">
-          <Field
-            label="Weekly day (0=Sun)"
-            inputMode="numeric"
+          <Select
+            label="Weekly summary day"
             value={String(draft.weeklyDay)}
-            onChange={(e) => set('weeklyDay', Math.min(6, Math.max(0, Number(e.target.value) || 0)))}
-          />
-          <Field
-            label="Weekly hour"
-            inputMode="numeric"
+            onChange={(e) => set('weeklyDay', Number(e.target.value))}
+          >
+            {DAYS.map((d, i) => (
+              <option key={d} value={i}>
+                {d}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Weekly time"
             value={String(draft.weeklyHour)}
-            onChange={(e) => set('weeklyHour', Math.min(23, Math.max(0, Number(e.target.value) || 0)))}
-          />
+            onChange={(e) => set('weeklyHour', Number(e.target.value))}
+          >
+            {HOURS.map((h) => (
+              <option key={h} value={h}>
+                {hourLabel(h)}
+              </option>
+            ))}
+          </Select>
         </div>
       </Card>
 

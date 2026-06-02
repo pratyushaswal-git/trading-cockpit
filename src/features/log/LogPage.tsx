@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type ApiTrade } from '@/lib/api'
-import { haptics } from '@/lib/telegram'
+import { haptics, getWebApp, bindMainButton } from '@/lib/telegram'
 import { Button, Card, Field, Spinner, Tag } from '@/components/ui'
 import { formatRR } from '@/lib/format'
 import {
@@ -168,6 +168,19 @@ export function LogPage() {
     })
   }
 
+  // Telegram MainButton mirrors the submit CTA (native bottom button).
+  const inTelegram = !!getWebApp()
+  const canSubmit = !!entry && !create.isPending
+  const submitRef = useRef(submit)
+  submitRef.current = submit
+  useEffect(() => {
+    return bindMainButton({
+      text: create.isPending ? 'Saving…' : passed ? 'Log Trade' : 'Log anyway as rule-break',
+      enabled: canSubmit,
+      onClick: () => submitRef.current(),
+    })
+  }, [passed, canSubmit, create.isPending])
+
   if (settings.isLoading) return <Spinner label="Loading rules…" />
 
   return (
@@ -225,6 +238,7 @@ export function LogPage() {
 
       {/* Entry form */}
       <section className="space-y-3">
+        <h2 className="text-xs uppercase tracking-wide text-ink-dim">Entry</h2>
         <div className="flex flex-wrap gap-2">
           {instruments.map((i) => (
             <Tag key={i} active={instrument === i} onClick={() => setInstrument(i)}>
@@ -259,6 +273,8 @@ export function LogPage() {
             <div className="num text-xl text-gold">{formatRR(rr)}</div>
           </Card>
         </div>
+
+        <h2 className="pt-1 text-xs uppercase tracking-wide text-ink-dim">Context</h2>
 
         <div>
           <div className="mb-1 text-xs uppercase tracking-wide text-ink-dim">Setup</div>
@@ -304,14 +320,17 @@ export function LogPage() {
         </label>
       </section>
 
-      <Button
-        onClick={submit}
-        disabled={create.isPending || !entry}
-        variant={passed ? 'primary' : 'danger'}
-        className="w-full py-4 text-base"
-      >
-        {create.isPending ? 'Saving…' : passed ? 'Log Trade' : 'Log anyway as rule-break'}
-      </Button>
+      {/* In Telegram the native MainButton is the CTA; show this only elsewhere */}
+      {!inTelegram && (
+        <Button
+          onClick={submit}
+          disabled={!canSubmit}
+          variant={passed ? 'primary' : 'danger'}
+          className="w-full py-4 text-base"
+        >
+          {create.isPending ? 'Saving…' : passed ? 'Log Trade' : 'Log anyway as rule-break'}
+        </Button>
+      )}
     </div>
   )
 }

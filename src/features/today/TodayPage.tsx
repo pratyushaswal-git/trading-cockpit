@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Reticle } from '@/components/Reticle'
+import { IconSettings } from '@/components/icons'
 import { Button, Card, Spinner, StatCard } from '@/components/ui'
 import { formatPct, formatR } from '@/lib/format'
 
@@ -11,16 +12,30 @@ export function TodayPage() {
 
   if (stats.isLoading || trades.isLoading) return <Spinner label="Loading today…" />
 
-  const open = trades.data?.trades.filter((t) => t.status === 'open') ?? []
-  const unreviewed =
-    trades.data?.trades.filter((t) => t.status !== 'open' && !t.reviewedAt) ?? []
+  const allTrades = trades.data?.trades ?? []
+  const open = allTrades.filter((t) => t.status === 'open')
+  const unreviewed = allTrades.filter((t) => t.status !== 'open' && !t.reviewedAt)
+  const isFirstRun = (stats.data?.totalTrades ?? 0) === 0
 
   return (
     <div className="space-y-4">
       <header className="flex items-center gap-2 pt-1">
         <Reticle size={24} />
         <h1 className="font-display text-lg tracking-tight text-ink">Today</h1>
+        <Link to="/settings" aria-label="Settings" className="ml-auto p-1 text-ink-dim hover:text-ink">
+          <IconSettings size={22} />
+        </Link>
       </header>
+
+      {isFirstRun && (
+        <Card className="space-y-1 border-gold-dim/40">
+          <div className="font-display text-ink">Welcome to Cockpit 👋</div>
+          <p className="text-sm text-ink-dim">
+            Gate every trade behind your checklist, log it in seconds, and review it nightly. Log
+            your first trade to start building your discipline score.
+          </p>
+        </Card>
+      )}
 
       <StatCard
         label="Discipline score"

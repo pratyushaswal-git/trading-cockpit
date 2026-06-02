@@ -14,6 +14,8 @@ interface TelegramWebApp {
   safeAreaInset?: { top: number; bottom: number; left: number; right: number }
   setHeaderColor?: (color: string) => void
   setBackgroundColor?: (color: string) => void
+  showConfirm?: (message: string, cb: (confirmed: boolean) => void) => void
+  showAlert?: (message: string, cb?: () => void) => void
   MainButton: {
     setText: (t: string) => void
     show: () => void
@@ -66,6 +68,50 @@ export function initTelegram(): void {
   if (inset) {
     document.documentElement.style.setProperty('--safe-top', `${inset.top}px`)
     document.documentElement.style.setProperty('--safe-bottom', `${inset.bottom}px`)
+  }
+}
+
+/** Native Telegram confirm dialog; falls back to window.confirm outside Telegram. */
+export function confirmDialog(message: string): Promise<boolean> {
+  const wa = getWebApp()
+  if (wa?.showConfirm) {
+    return new Promise((resolve) => wa.showConfirm!(message, resolve))
+  }
+  return Promise.resolve(window.confirm(message))
+}
+
+/** Show/hide the Telegram BackButton and (re)bind its handler. Returns a cleanup fn. */
+export function bindBackButton(onClick: () => void): () => void {
+  const wa = getWebApp()
+  if (!wa) return () => {}
+  wa.BackButton.show()
+  wa.BackButton.onClick(onClick)
+  return () => {
+    wa.BackButton.offClick(onClick)
+    wa.BackButton.hide()
+  }
+}
+
+/**
+ * Configure the Telegram MainButton (text + enabled state) and bind a click
+ * handler that always calls the latest `onClick`. Returns a cleanup fn.
+ */
+export function bindMainButton(opts: {
+  text: string
+  enabled: boolean
+  onClick: () => void
+}): () => void {
+  const wa = getWebApp()
+  if (!wa) return () => {}
+  const handler = () => opts.onClick()
+  wa.MainButton.setText(opts.text)
+  if (opts.enabled) wa.MainButton.enable()
+  else wa.MainButton.disable()
+  wa.MainButton.onClick(handler)
+  wa.MainButton.show()
+  return () => {
+    wa.MainButton.offClick(handler)
+    wa.MainButton.hide()
   }
 }
 
