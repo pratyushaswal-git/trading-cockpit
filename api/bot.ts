@@ -10,7 +10,8 @@ function env(key: string): string {
   return v
 }
 
-const appUrl = process.env.VITE_APP_URL ?? 'https://cockpit.vercel.app'
+// strip trailing slash so `${appUrl}/review` never becomes `…app//review`
+const appUrl = (process.env.VITE_APP_URL ?? 'https://cockpit.vercel.app').replace(/\/+$/, '')
 
 function buildBot() {
   const bot = new Bot(env('TELEGRAM_BOT_TOKEN'))

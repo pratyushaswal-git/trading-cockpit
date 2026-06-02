@@ -66,6 +66,15 @@ export function SettingsPage() {
       </Card>
 
       <Card className="space-y-2">
+        <div className="text-xs uppercase tracking-wide text-ink-dim">Instruments</div>
+        <ListEditor
+          items={draft.instruments}
+          onChange={(items) => set('instruments', items)}
+          placeholder="Add an instrument (e.g. EURUSD)…"
+        />
+      </Card>
+
+      <Card className="space-y-2">
         <div className="text-xs uppercase tracking-wide text-ink-dim">Checklist rules</div>
         <ListEditor
           items={draft.checklistRules}

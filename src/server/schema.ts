@@ -24,6 +24,7 @@ export const users = pgTable('users', {
   reviewHour: smallint('review_hour').notNull().default(21),
   weeklyDay: smallint('weekly_day').notNull().default(0),
   weeklyHour: smallint('weekly_hour').notNull().default(20),
+  instruments: jsonb('instruments').$type<string[]>().notNull().default(sql`'["XAUUSD","BTCUSD"]'::jsonb`),
   checklistRules: jsonb('checklist_rules').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   mistakeTags: jsonb('mistake_tags').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
   lastNightlyPingOn: date('last_nightly_ping_on'),

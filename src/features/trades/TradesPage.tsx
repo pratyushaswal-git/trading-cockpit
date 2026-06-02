@@ -3,50 +3,99 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { haptics } from '@/lib/telegram'
-import { Spinner, Tag } from '@/components/ui'
+import { Button, Spinner, Tag } from '@/components/ui'
 import { formatPrice, formatR } from '@/lib/format'
 import type { ApiTrade } from '@/lib/api'
-import type { TradeStatus } from '@shared/types'
+import { DEFAULT_INSTRUMENTS, SetupTag, type TradeStatus } from '@shared/types'
 
 const OUTCOMES = ['open', 'win', 'loss', 'breakeven'] as const
+const SETUPS = SetupTag.options
+const PAGE = 50
 
 type TradesCache = { trades: ApiTrade[]; nextCursor: string | null }
 
 export function TradesPage() {
-  const [outcome, setOutcome] = useState<string | undefined>()
+  const [outcome, setOutcome] = useState<string>()
+  const [instrument, setInstrument] = useState<string>()
+  const [setup, setSetup] = useState<string>()
+  const [limit, setLimit] = useState(PAGE)
+
+  const settings = useQuery({ queryKey: ['settings'], queryFn: api.getSettings })
+  const instruments = settings.data?.instruments?.length
+    ? settings.data.instruments
+    : [...DEFAULT_INSTRUMENTS]
+
   const trades = useQuery({
-    queryKey: ['trades', { outcome }],
-    queryFn: () => api.listTrades({ outcome }),
+    queryKey: ['trades', { outcome, instrument, setup, limit }],
+    queryFn: () =>
+      api.listTrades({ outcome, instrument, setup, limit: String(limit) }),
   })
+
+  const rows = trades.data?.trades ?? []
+  const hasMore = trades.data?.nextCursor != null
 
   return (
     <div className="space-y-4">
       <h1 className="font-display text-lg text-ink">Trades</h1>
 
-      <div className="flex flex-wrap gap-2">
-        <Tag active={!outcome} onClick={() => setOutcome(undefined)}>
-          All
-        </Tag>
-        {OUTCOMES.map((o) => (
-          <Tag key={o} active={outcome === o} onClick={() => setOutcome(o)}>
-            {o}
+      {/* Filters */}
+      <div className="space-y-2">
+        <FilterRow>
+          <Tag active={!outcome} onClick={() => setOutcome(undefined)}>
+            All
           </Tag>
-        ))}
+          {OUTCOMES.map((o) => (
+            <Tag key={o} active={outcome === o} onClick={() => setOutcome(o)}>
+              {o}
+            </Tag>
+          ))}
+        </FilterRow>
+        <FilterRow>
+          <Tag active={!instrument} onClick={() => setInstrument(undefined)}>
+            All
+          </Tag>
+          {instruments.map((i) => (
+            <Tag key={i} active={instrument === i} onClick={() => setInstrument(i)}>
+              {i}
+            </Tag>
+          ))}
+        </FilterRow>
+        <FilterRow>
+          <Tag active={!setup} onClick={() => setSetup(undefined)}>
+            Any setup
+          </Tag>
+          {SETUPS.map((s) => (
+            <Tag key={s} active={setup === s} onClick={() => setSetup(s)}>
+              {s}
+            </Tag>
+          ))}
+        </FilterRow>
       </div>
 
       {trades.isLoading ? (
         <Spinner />
-      ) : trades.data?.trades.length ? (
-        <div className="space-y-2">
-          {trades.data.trades.map((t) => (
-            <TradeRow key={t.id} trade={t} />
-          ))}
-        </div>
+      ) : rows.length ? (
+        <>
+          <div className="space-y-2">
+            {rows.map((t) => (
+              <TradeRow key={t.id} trade={t} />
+            ))}
+          </div>
+          {hasMore && (
+            <Button variant="ghost" className="w-full" onClick={() => setLimit((l) => l + PAGE)}>
+              {trades.isFetching ? 'Loading…' : 'Load more'}
+            </Button>
+          )}
+        </>
       ) : (
-        <p className="py-12 text-center text-sm text-ink-dim">No trades yet.</p>
+        <p className="py-12 text-center text-sm text-ink-dim">No trades match these filters.</p>
       )}
     </div>
   )
+}
+
+function FilterRow({ children }: { children: React.ReactNode }) {
+  return <div className="flex flex-wrap gap-2">{children}</div>
 }
 
 function TradeRow({ trade: t }: { trade: ApiTrade }) {
@@ -59,7 +108,7 @@ function TradeRow({ trade: t }: { trade: ApiTrade }) {
       await qc.cancelQueries({ queryKey: ['trades'] })
       const previous = qc.getQueriesData<TradesCache>({ queryKey: ['trades'] })
       qc.setQueriesData<TradesCache>({ queryKey: ['trades'] }, (old) =>
-        old
+        old && Array.isArray(old.trades)
           ? {
               ...old,
               trades: old.trades.map((x) =>
@@ -98,7 +147,10 @@ function TradeRow({ trade: t }: { trade: ApiTrade }) {
             {t.instrument} <span className="text-ink-dim">· {t.direction}</span>
             {t.ruleBreak && <span className="ml-2 text-xs text-warn">rule-break</span>}
           </div>
-          <div className="num text-xs text-ink-faint">@ {formatPrice(t.entry)}</div>
+          <div className="num text-xs text-ink-faint">
+            @ {formatPrice(t.entry)}
+            {t.setup.length > 0 && <span className="ml-2">· {t.setup.join('/')}</span>}
+          </div>
         </div>
 
         {t.status === 'open' ? (

@@ -16,6 +16,7 @@ import {
   TradeListQuerySchema,
   UpdateTradeSchema,
   DEFAULT_CHECKLIST_RULES,
+  DEFAULT_INSTRUMENTS,
   DEFAULT_MISTAKE_TAGS,
   gatePassed,
   plannedRR,
@@ -70,6 +71,7 @@ function serializeSettings(u: UserRow) {
     reviewHour: u.reviewHour,
     weeklyDay: u.weeklyDay,
     weeklyHour: u.weeklyHour,
+    instruments: u.instruments,
     checklistRules: u.checklistRules,
     mistakeTags: u.mistakeTags,
   }
@@ -98,6 +100,7 @@ app.post('/auth', async (c) => {
       telegramId: tgUser.id,
       username: tgUser.username ?? null,
       firstName: tgUser.first_name ?? null,
+      instruments: [...DEFAULT_INSTRUMENTS],
       checklistRules: [...DEFAULT_CHECKLIST_RULES],
       mistakeTags: [...DEFAULT_MISTAKE_TAGS],
     })
@@ -272,6 +275,7 @@ app.patch('/settings', async (c) => {
   if (input.reviewHour !== undefined) set.reviewHour = input.reviewHour
   if (input.weeklyDay !== undefined) set.weeklyDay = input.weeklyDay
   if (input.weeklyHour !== undefined) set.weeklyHour = input.weeklyHour
+  if (input.instruments !== undefined) set.instruments = input.instruments
   if (input.checklistRules !== undefined) set.checklistRules = input.checklistRules
   if (input.mistakeTags !== undefined) set.mistakeTags = input.mistakeTags
 

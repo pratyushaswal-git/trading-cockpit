@@ -31,6 +31,8 @@ export const DEFAULT_CHECKLIST_RULES = [
   'Emotional check — calm; not revenge / FOMO / bored',
 ] as const
 
+export const DEFAULT_INSTRUMENTS = ['XAUUSD', 'BTCUSD'] as const
+
 export const DEFAULT_MISTAKE_TAGS = [
   'Moved SL',
   'Closed early',
@@ -51,6 +53,7 @@ export const SettingsSchema = z.object({
   reviewHour: z.number().int().min(0).max(23),
   weeklyDay: z.number().int().min(0).max(6),
   weeklyHour: z.number().int().min(0).max(23),
+  instruments: z.array(z.string().min(1).max(20)).max(30),
   checklistRules: z.array(z.string().min(1)).max(20),
   mistakeTags: z.array(z.string().min(1)).max(40),
 })
@@ -99,7 +102,7 @@ export const TradeListQuerySchema = z.object({
   instrument: z.string().optional(),
   setup: SetupTag.optional(),
   outcome: TradeStatus.optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().optional(), // ISO opened_at of the last row seen
 })
 export type TradeListQuery = z.infer<typeof TradeListQuerySchema>

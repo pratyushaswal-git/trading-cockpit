@@ -13,7 +13,7 @@ function env(key: string): string {
   return v
 }
 
-const appUrl = process.env.VITE_APP_URL ?? 'https://cockpit.vercel.app'
+const appUrl = (process.env.VITE_APP_URL ?? 'https://cockpit.vercel.app').replace(/\/+$/, '')
 const pct = (v: number | null) => (v == null ? '—' : `${Math.round(v * 100)}%`)
 
 /**

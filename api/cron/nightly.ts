@@ -12,7 +12,7 @@ function env(key: string): string {
   return v
 }
 
-const appUrl = process.env.VITE_APP_URL ?? 'https://cockpit.vercel.app'
+const appUrl = (process.env.VITE_APP_URL ?? 'https://cockpit.vercel.app').replace(/\/+$/, '')
 
 /**
  * Hit HOURLY by the external scheduler. For each user whose local hour ==

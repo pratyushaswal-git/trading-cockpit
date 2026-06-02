@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "instruments" jsonb DEFAULT '["XAUUSD","BTCUSD"]'::jsonb NOT NULL;

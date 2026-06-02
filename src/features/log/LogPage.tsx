@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type ApiTrade } from '@/lib/api'
@@ -7,6 +7,7 @@ import { Button, Card, Field, Spinner, Tag } from '@/components/ui'
 import { formatRR } from '@/lib/format'
 import {
   DEFAULT_CHECKLIST_RULES,
+  DEFAULT_INSTRUMENTS,
   Emotion,
   Session,
   SetupTag,
@@ -17,7 +18,6 @@ import {
   type Direction,
 } from '@shared/types'
 
-const INSTRUMENTS = ['XAUUSD', 'BTCUSD']
 const SETUPS = SetupTag.options
 const EMOTIONS = Emotion.options
 
@@ -36,9 +36,18 @@ export function LogPage() {
   const rules = settings.data?.checklistRules?.length
     ? settings.data.checklistRules
     : [...DEFAULT_CHECKLIST_RULES]
+  const instruments = settings.data?.instruments?.length
+    ? settings.data.instruments
+    : [...DEFAULT_INSTRUMENTS]
 
   const [checklist, setChecklist] = useState<Checklist>({})
-  const [instrument, setInstrument] = useState('XAUUSD')
+  const [instrument, setInstrument] = useState(instruments[0])
+
+  // keep the selected instrument valid once the user's list loads
+  useEffect(() => {
+    if (!instruments.includes(instrument)) setInstrument(instruments[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.data?.instruments])
   const [direction, setDirection] = useState<Direction>('long')
   const [setup, setSetup] = useState<string[]>([])
   const [timeframe, setTimeframe] = useState('15m')
@@ -190,7 +199,7 @@ export function LogPage() {
       {/* Entry form */}
       <section className="space-y-3">
         <div className="flex flex-wrap gap-2">
-          {INSTRUMENTS.map((i) => (
+          {instruments.map((i) => (
             <Tag key={i} active={instrument === i} onClick={() => setInstrument(i)}>
               {i}
             </Tag>
