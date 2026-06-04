@@ -4,6 +4,7 @@ import { TelegramButton } from '@/components/TelegramButton'
 import { Hero } from './sections/Hero'
 import { HowItWorks } from './sections/HowItWorks'
 import { Features } from './sections/Features'
+import { BotCTA } from './sections/BotCTA'
 import { ServicesCTA } from './sections/ServicesCTA'
 import { Footer } from './sections/Footer'
 
@@ -19,6 +20,7 @@ export function LandingPage() {
         <Hero botUrl={BOT_URL} />
         <HowItWorks />
         <Features />
+        <BotCTA botUrl={BOT_URL} />
         <ServicesCTA />
       </main>
       <Footer botUrl={BOT_URL} />

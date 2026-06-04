@@ -20,7 +20,8 @@ export function Hero({ botUrl }: { botUrl: string }) {
           </h1>
           <p className="mx-auto mt-5 max-w-xl text-base text-ink-dim sm:text-lg md:mx-0">
             Cockpit gates every trade behind your setup checklist, logs it in seconds, and surfaces
-            the repeated mistakes that cost you money. Built for discretionary XAUUSD & BTC traders.
+            the repeated mistakes that cost you money. Built for discretionary traders who already
+            know their rules — and want to actually follow them.
           </p>
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row sm:gap-4 md:items-start md:justify-start">
             <TelegramButton href={botUrl} size="lg">

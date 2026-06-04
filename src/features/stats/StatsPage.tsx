@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Card, Spinner, StatCard, Tag } from '@/components/ui'
+import { SharePreview } from '@/components/SharePreview'
 import { formatPct, formatR } from '@/lib/format'
-import { shareSummary } from '@/lib/shareCard'
+import { renderCard } from '@/lib/shareCard'
 import { toast } from '@/lib/toast'
 import { haptics } from '@/lib/telegram'
 import type { ApiStats, GroupStat } from '@/lib/api'
@@ -20,6 +21,8 @@ const formatRatio = (v: number | null) => (v == null ? '—' : `${v.toFixed(2)}�
 export function StatsPage() {
   const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats })
   const [range, setRange] = useState<Range>('all')
+  const [shareBlob, setShareBlob] = useState<Blob | null>(null)
+  const [sharing, setSharing] = useState(false)
 
   if (stats.isLoading || !stats.data) return <Spinner label="Crunching stats…" />
   const s = stats.data
@@ -40,11 +43,17 @@ export function StatsPage() {
   }
 
   async function onShare() {
+    if (sharing) return
+    setSharing(true)
+    haptics.impact('light')
     try {
-      haptics.impact('light')
-      await shareSummary(s)
-    } catch {
+      const blob = await renderCard(s)
+      setShareBlob(blob)
+    } catch (err) {
+      console.error('[stats] renderCard failed:', err)
       toast('Could not create summary image', 'error')
+    } finally {
+      setSharing(false)
     }
   }
 
@@ -52,10 +61,12 @@ export function StatsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-lg text-ink">Stats</h1>
-        <button onClick={onShare} className="py-1 text-sm text-gold">
-          Share
+        <button onClick={onShare} disabled={sharing} className="py-1 text-sm text-gold disabled:opacity-50">
+          {sharing ? 'Rendering…' : 'Share'}
         </button>
       </div>
+
+      {shareBlob && <SharePreview blob={shareBlob} onClose={() => setShareBlob(null)} />}
 
       <StatCard
         label="Discipline score"

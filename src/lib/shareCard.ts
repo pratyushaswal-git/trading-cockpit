@@ -37,7 +37,7 @@ function reticle(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
   ctx.fill()
 }
 
-async function renderCard(s: ApiStats): Promise<Blob> {
+export async function renderCard(s: ApiStats): Promise<Blob> {
   const W = 1080
   const H = 1350
   const canvas = document.createElement('canvas')
@@ -148,26 +148,34 @@ function roundRect(
   ctx.closePath()
 }
 
-/** Render the summary to a PNG, then share via the Web Share API (file) or download. */
-export async function shareSummary(s: ApiStats): Promise<void> {
-  const blob = await renderCard(s)
-  const file = new File([blob], 'cockpit-summary.png', { type: 'image/png' })
-  const nav = navigator as Navigator & {
-    canShare?: (data?: { files?: File[] }) => boolean
-    share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>
+type ShareNavigator = Navigator & {
+  canShare?: (data?: { files?: File[] }) => boolean
+  share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>
+}
+
+/** True iff the current browser can share files via the Web Share API. */
+export function canShareFiles(): boolean {
+  const nav = navigator as ShareNavigator
+  if (!nav.share || !nav.canShare) return false
+  try {
+    // Need a real File to test canShare per spec.
+    const probe = new File([new Blob([''])], 'probe.png', { type: 'image/png' })
+    return nav.canShare({ files: [probe] })
+  } catch {
+    return false
   }
-  if (nav.canShare?.({ files: [file] }) && nav.share) {
-    try {
-      await nav.share({ files: [file], title: 'Cockpit', text: 'My trading discipline this week' })
-      return
-    } catch {
-      /* user cancelled or unsupported — fall through to download */
-    }
+}
+
+/** Attempt Web Share with the rendered card. Resolves true on success. */
+export async function shareBlob(blob: Blob, filename = 'cockpit-summary.png'): Promise<boolean> {
+  const nav = navigator as ShareNavigator
+  if (!nav.share || !nav.canShare) return false
+  const file = new File([blob], filename, { type: 'image/png' })
+  if (!nav.canShare({ files: [file] })) return false
+  try {
+    await nav.share({ files: [file], title: 'Cockpit', text: 'My trading discipline this week' })
+    return true
+  } catch {
+    return false
   }
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'cockpit-summary.png'
-  a.click()
-  URL.revokeObjectURL(url)
 }
