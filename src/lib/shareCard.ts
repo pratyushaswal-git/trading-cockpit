@@ -45,12 +45,23 @@ export async function renderCard(s: ApiStats): Promise<Blob> {
   canvas.height = H
   const ctx = canvas.getContext('2d')!
 
-  // make sure brand fonts are ready so canvas uses them
-  try {
-    await (document as Document & { fonts?: { ready: Promise<unknown> } }).fonts?.ready
-  } catch {
-    /* ignore */
-  }
+  // Make sure brand fonts are ready so the canvas uses them. Cap the wait at
+  // 1.2s — `document.fonts.ready` can hang for 10+ seconds on slow networks
+  // while Bricolage Grotesque (variable, ~150 KB) downloads, which was the
+  // real cause of the perceived "Share takes forever" bug. We explicitly
+  // request the specific size+weight combos we draw with so the browser knows
+  // what to load.
+  await Promise.race([
+    Promise.all([
+      document.fonts.load('700 64px "Bricolage Grotesque"'),
+      document.fonts.load('700 220px "JetBrains Mono"'),
+      document.fonts.load('700 84px "JetBrains Mono"'),
+      document.fonts.load('500 34px "Instrument Sans"'),
+      document.fonts.load('600 30px "Instrument Sans"'),
+      document.fonts.load('600 36px "Instrument Sans"'),
+    ]).catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 1200)),
+  ])
 
   // background + glow
   ctx.fillStyle = BG
@@ -148,34 +159,19 @@ function roundRect(
   ctx.closePath()
 }
 
-type ShareNavigator = Navigator & {
-  canShare?: (data?: { files?: File[] }) => boolean
-  share?: (data: { files?: File[]; title?: string; text?: string }) => Promise<void>
-}
-
-/** True iff the current browser can share files via the Web Share API. */
-export function canShareFiles(): boolean {
-  const nav = navigator as ShareNavigator
-  if (!nav.share || !nav.canShare) return false
-  try {
-    // Need a real File to test canShare per spec.
-    const probe = new File([new Blob([''])], 'probe.png', { type: 'image/png' })
-    return nav.canShare({ files: [probe] })
-  } catch {
-    return false
-  }
-}
-
-/** Attempt Web Share with the rendered card. Resolves true on success. */
-export async function shareBlob(blob: Blob, filename = 'cockpit-summary.png'): Promise<boolean> {
-  const nav = navigator as ShareNavigator
-  if (!nav.share || !nav.canShare) return false
-  const file = new File([blob], filename, { type: 'image/png' })
-  if (!nav.canShare({ files: [file] })) return false
-  try {
-    await nav.share({ files: [file], title: 'Cockpit', text: 'My trading discipline this week' })
-    return true
-  } catch {
-    return false
-  }
+/**
+ * Download the rendered PNG. Reliable in regular browsers; in Telegram's
+ * iOS WebView the `<a download>` attribute is silently ignored, which is why
+ * the primary Stats "Share" action goes through the bot DM endpoint instead.
+ */
+export function downloadCardBlob(blob: Blob, filename = 'cockpit-summary.png'): void {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  // Revoke a tick later so the click has a chance to land first.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

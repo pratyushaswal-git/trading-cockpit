@@ -146,6 +146,7 @@ app.use('/trades/*', jwtAuth)
 app.use('/trades', jwtAuth)
 app.use('/stats', jwtAuth)
 app.use('/settings', jwtAuth)
+app.use('/share-summary', jwtAuth)
 
 // list trades (scoped + filtered + cursor-paginated)
 app.get('/trades', async (c) => {
@@ -301,6 +302,48 @@ app.delete('/trades/:id', async (c) => {
     .where(and(eq(trades.id, id), eq(trades.userId, userId)))
     .returning({ id: trades.id })
   if (!row) return c.json({ error: 'not found' }, 404)
+  return c.json({ ok: true })
+})
+
+/**
+ * Send the rendered summary PNG to the user's chat with the bot. The client
+ * POSTs raw image bytes (`Content-Type: image/png`); we forward them to
+ * Telegram's `sendPhoto` using their multipart endpoint. This is the
+ * canonical "share from Mini App" pattern — the user gets the image inside
+ * Telegram, where they can forward / save-to-gallery via native UI. Beats
+ * `<a download>` in Telegram WebView (silently no-ops) and Web Share API
+ * (often unsupported there).
+ */
+app.post('/share-summary', async (c) => {
+  const userId = c.get('userId')
+  const [u] = await db
+    .select({ telegramId: users.telegramId })
+    .from(users)
+    .where(eq(users.id, userId))
+  if (!u) return c.json({ error: 'not found' }, 404)
+
+  const bytes = await c.req.arrayBuffer()
+  if (bytes.byteLength === 0) return c.json({ error: 'empty image' }, 400)
+  if (bytes.byteLength > 5 * 1024 * 1024) return c.json({ error: 'image too large' }, 413)
+
+  const form = new FormData()
+  form.append('chat_id', String(u.telegramId))
+  form.append(
+    'photo',
+    new Blob([bytes], { type: 'image/png' }),
+    'cockpit-summary.png',
+  )
+  form.append('caption', 'Your Cockpit summary — forward this anywhere.')
+
+  const tgRes = await fetch(
+    `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}/sendPhoto`,
+    { method: 'POST', body: form },
+  )
+  if (!tgRes.ok) {
+    const text = await tgRes.text().catch(() => '')
+    console.error('[share-summary] telegram api failed', tgRes.status, text)
+    return c.json({ error: 'telegram api failed' }, 502)
+  }
   return c.json({ ok: true })
 })
 

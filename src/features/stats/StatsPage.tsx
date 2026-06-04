@@ -2,11 +2,10 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
 import { Card, Spinner, StatCard, Tag } from '@/components/ui'
-import { SharePreview } from '@/components/SharePreview'
 import { formatPct, formatR } from '@/lib/format'
-import { renderCard } from '@/lib/shareCard'
+import { downloadCardBlob, renderCard } from '@/lib/shareCard'
 import { toast } from '@/lib/toast'
-import { haptics } from '@/lib/telegram'
+import { getWebApp, haptics } from '@/lib/telegram'
 import type { ApiStats, GroupStat } from '@/lib/api'
 
 type Range = 'week' | 'month' | 'all'
@@ -21,8 +20,7 @@ const formatRatio = (v: number | null) => (v == null ? '—' : `${v.toFixed(2)}�
 export function StatsPage() {
   const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats })
   const [range, setRange] = useState<Range>('all')
-  const [shareBlob, setShareBlob] = useState<Blob | null>(null)
-  const [sharing, setSharing] = useState(false)
+  const [busy, setBusy] = useState<'share' | 'download' | null>(null)
 
   if (stats.isLoading || !stats.data) return <Spinner label="Crunching stats…" />
   const s = stats.data
@@ -42,18 +40,51 @@ export function StatsPage() {
     )
   }
 
+  /**
+   * Primary share path: render → POST to /api/share-summary → the bot DMs the
+   * image to the user. From their Cockpit chat they can forward it anywhere
+   * or save to gallery via Telegram's native menu. This sidesteps Telegram
+   * WebView's broken `<a download>` and inconsistent Web Share API.
+   */
   async function onShare() {
-    if (sharing) return
-    setSharing(true)
+    if (busy) return
+    setBusy('share')
     haptics.impact('light')
     try {
       const blob = await renderCard(s)
-      setShareBlob(blob)
+      await api.shareSummary(blob)
+      haptics.success()
+      toast('Sent to your Cockpit chat — forward from there.', 'success')
     } catch (err) {
-      console.error('[stats] renderCard failed:', err)
+      console.error('[stats] share failed:', err)
+      haptics.error()
+      toast('Could not send summary. Try again.', 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /**
+   * Secondary path for desktop / mobile-browser visitors who reached Stats
+   * via direct nav. In Telegram's WebView the download silently no-ops; we
+   * detect that and route to the Share flow instead.
+   */
+  async function onDownload() {
+    if (busy) return
+    if (getWebApp()) {
+      // In Telegram a real download is unreliable — push to the bot chat instead.
+      await onShare()
+      return
+    }
+    setBusy('download')
+    try {
+      const blob = await renderCard(s)
+      downloadCardBlob(blob)
+    } catch (err) {
+      console.error('[stats] download failed:', err)
       toast('Could not create summary image', 'error')
     } finally {
-      setSharing(false)
+      setBusy(null)
     }
   }
 
@@ -61,12 +92,23 @@ export function StatsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-lg text-ink">Stats</h1>
-        <button onClick={onShare} disabled={sharing} className="py-1 text-sm text-gold disabled:opacity-50">
-          {sharing ? 'Rendering…' : 'Share'}
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onDownload}
+            disabled={busy !== null}
+            className="py-1 text-sm text-ink-dim hover:text-ink disabled:opacity-50"
+          >
+            {busy === 'download' ? 'Rendering…' : 'Download'}
+          </button>
+          <button
+            onClick={onShare}
+            disabled={busy !== null}
+            className="py-1 text-sm text-gold disabled:opacity-50"
+          >
+            {busy === 'share' ? 'Sending…' : 'Share'}
+          </button>
+        </div>
       </div>
-
-      {shareBlob && <SharePreview blob={shareBlob} onClose={() => setShareBlob(null)} />}
 
       <StatCard
         label="Discipline score"

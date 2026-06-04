@@ -136,6 +136,32 @@ export const api = {
   getSettings: () => request<Settings>('/settings'),
   patchSettings: (body: SettingsPatch) =>
     request<Settings>('/settings', { method: 'PATCH', body: JSON.stringify(body) }),
+
+  /**
+   * Send a rendered PNG to the user's Cockpit bot chat. Skips the JSON
+   * Content-Type that `request()` enforces — Telegram needs raw bytes.
+   */
+  shareSummary: async (blob: Blob): Promise<{ ok: true }> => {
+    const res = await fetch('/api/share-summary', {
+      method: 'POST',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'Content-Type': 'image/png',
+      },
+      body: blob,
+    })
+    if (!res.ok) {
+      let message = res.statusText
+      try {
+        const body = (await res.json()) as { error?: string }
+        if (body.error) message = body.error
+      } catch {
+        /* ignore */
+      }
+      throw new ApiError(res.status, message)
+    }
+    return (await res.json()) as { ok: true }
+  },
 }
 
 export { ApiError }
