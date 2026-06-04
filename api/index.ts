@@ -173,6 +173,18 @@ app.get('/trades', async (c) => {
   return c.json({ trades: page.map(serializeTrade), nextCursor })
 })
 
+// single trade (scoped to the JWT user)
+app.get('/trades/:id', async (c) => {
+  const userId = c.get('userId')
+  const id = c.req.param('id')
+  const [row] = await db
+    .select()
+    .from(trades)
+    .where(and(eq(trades.id, id), eq(trades.userId, userId)))
+  if (!row) return c.json({ error: 'not found' }, 404)
+  return c.json(serializeTrade(row))
+})
+
 // create trade — server re-validates the gate; never trusts the client flag
 app.post('/trades', async (c) => {
   const userId = c.get('userId')

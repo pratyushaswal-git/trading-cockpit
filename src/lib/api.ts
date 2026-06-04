@@ -120,6 +120,8 @@ export const api = {
     return request<{ trades: ApiTrade[]; nextCursor: string | null }>(`/trades${suffix}`)
   },
 
+  getTrade: (id: string) => request<ApiTrade>(`/trades/${id}`),
+
   createTrade: (body: CreateTrade) =>
     request<ApiTrade>('/trades', { method: 'POST', body: JSON.stringify(body) }),
 

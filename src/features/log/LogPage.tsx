@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type ApiTrade } from '@/lib/api'
 import { haptics, getWebApp, bindMainButton } from '@/lib/telegram'
+import { toast } from '@/lib/toast'
 import { Button, Card, Field, Spinner, Tag } from '@/components/ui'
 import { formatRR } from '@/lib/format'
 import {
@@ -65,6 +66,15 @@ export function LogPage() {
   const [riskPct, setRiskPct] = useState('')
   const [emotion, setEmotion] = useState<string>('Calm')
   const [notes, setNotes] = useState('')
+  const [submitAttempted, setSubmitAttempted] = useState(false)
+
+  const errors = {
+    entry: !entry ? 'Required' : undefined,
+    stopLoss: !stopLoss ? 'Required' : undefined,
+    takeProfit: !takeProfit ? 'Required' : undefined,
+  }
+  const hasErrors = !!(errors.entry || errors.stopLoss || errors.takeProfit)
+  const showError = (k: keyof typeof errors) => submitAttempted && !!errors[k]
 
   const passed = gatePassed(rules.reduce((acc, r) => ({ ...acc, [r]: checklist[r] ?? false }), {}))
 
@@ -143,8 +153,10 @@ export function LogPage() {
   }
 
   function submit() {
-    if (!entry) {
+    setSubmitAttempted(true)
+    if (hasErrors) {
       haptics.warning()
+      toast('Fill entry, stop loss and take profit', 'error')
       return
     }
     const fullChecklist = rules.reduce<Checklist>(
@@ -169,8 +181,10 @@ export function LogPage() {
   }
 
   // Telegram MainButton mirrors the submit CTA (native bottom button).
+  // Note: keep MainButton enabled even with errors so the user can tap and see
+  // the inline validation feedback — otherwise the button just looks broken.
   const inTelegram = !!getWebApp()
-  const canSubmit = !!entry && !create.isPending
+  const canSubmit = !create.isPending
   const submitRef = useRef(submit)
   submitRef.current = submit
   useEffect(() => {
@@ -257,10 +271,31 @@ export function LogPage() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Entry" inputMode="decimal" value={entry} onChange={(e) => setEntry(e.target.value)} />
+          <Field
+            label="Entry"
+            inputMode="decimal"
+            value={entry}
+            onChange={(e) => setEntry(e.target.value)}
+            error={showError('entry')}
+            hint={showError('entry') ? errors.entry : undefined}
+          />
           <Field label="Timeframe" value={timeframe} onChange={(e) => setTimeframe(e.target.value)} />
-          <Field label="Stop loss" inputMode="decimal" value={stopLoss} onChange={(e) => setStopLoss(e.target.value)} />
-          <Field label="Take profit" inputMode="decimal" value={takeProfit} onChange={(e) => setTakeProfit(e.target.value)} />
+          <Field
+            label="Stop loss"
+            inputMode="decimal"
+            value={stopLoss}
+            onChange={(e) => setStopLoss(e.target.value)}
+            error={showError('stopLoss')}
+            hint={showError('stopLoss') ? errors.stopLoss : undefined}
+          />
+          <Field
+            label="Take profit"
+            inputMode="decimal"
+            value={takeProfit}
+            onChange={(e) => setTakeProfit(e.target.value)}
+            error={showError('takeProfit')}
+            hint={showError('takeProfit') ? errors.takeProfit : undefined}
+          />
           <Field
             label="Risk %"
             inputMode="decimal"

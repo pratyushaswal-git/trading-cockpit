@@ -5,6 +5,7 @@ import { api, setToken } from '@/lib/api'
 import { Reticle } from '@/components/Reticle'
 import { Spinner } from '@/components/ui'
 import { Toaster } from '@/components/Toaster'
+import { GrainOverlay } from '@/components/GrainOverlay'
 import { IconToday, IconTrades, IconReview, IconStats } from '@/components/icons'
 import { TodayPage } from '@/features/today/TodayPage'
 import { LogPage } from '@/features/log/LogPage'
@@ -13,8 +14,9 @@ import { TradeDetailPage } from '@/features/trades/TradeDetailPage'
 import { ReviewPage } from '@/features/review/ReviewPage'
 import { StatsPage } from '@/features/stats/StatsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { LandingPage } from '@/features/landing/LandingPage'
 
-type AuthState = 'loading' | 'ready' | 'error'
+type AuthState = 'loading' | 'ready' | 'no-telegram' | 'auth-failed'
 
 // top-level tab routes show the bottom nav; everything else gets a Back button
 const TOP_LEVEL = new Set(['/', '/trades', '/log', '/review', '/stats'])
@@ -26,7 +28,8 @@ export default function App() {
     initTelegram()
     const initData = getInitData()
     if (!initData) {
-      setAuth('error')
+      // Opened outside Telegram (e.g. visiting the URL in a browser) → marketing page.
+      setAuth('no-telegram')
       return
     }
     api
@@ -35,11 +38,12 @@ export default function App() {
         setToken(res.token)
         setAuth('ready')
       })
-      .catch(() => setAuth('error'))
+      .catch(() => setAuth('auth-failed'))
   }, [])
 
   if (auth === 'loading') return <Spinner label="Verifying…" />
-  if (auth === 'error') return <AuthError />
+  if (auth === 'no-telegram') return <LandingPage />
+  if (auth === 'auth-failed') return <AuthError />
 
   return (
     <div
@@ -82,26 +86,13 @@ function Main() {
   )
 }
 
-/** Faint fixed grain/noise over the gold glow (per design spec). */
-function GrainOverlay() {
-  const noise =
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"
-  return (
-    <div
-      aria-hidden
-      className="pointer-events-none fixed inset-0 z-0 opacity-[0.035] mix-blend-soft-light"
-      style={{ backgroundImage: `url("${noise}")`, backgroundSize: '120px 120px' }}
-    />
-  )
-}
-
 function AuthError() {
   return (
     <div className="mx-auto flex min-h-full max-w-md flex-col items-center justify-center gap-4 px-8 text-center">
       <Reticle size={48} />
-      <h1 className="font-display text-xl text-ink">Open Cockpit inside Telegram</h1>
+      <h1 className="font-display text-xl text-ink">Couldn’t sign you in</h1>
       <p className="text-sm text-ink-dim">
-        This Mini App authenticates with Telegram. Launch it from the bot’s menu button to sign in.
+        Telegram’s signed payload was rejected. Close and re-open Cockpit from the bot’s menu button.
       </p>
     </div>
   )

@@ -3,6 +3,7 @@ import { Bot, InlineKeyboard } from 'grammy'
 import { db } from '../../src/server/db'
 import { users, trades } from '../../src/server/schema'
 import { localNow } from '../../src/server/time'
+import { recordCronHitAndMaybeAlert } from '../../src/server/cronHealth'
 
 export const config = { runtime: 'edge' }
 
@@ -27,6 +28,10 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   const bot = new Bot(env('TELEGRAM_BOT_TOKEN'))
+  // Detect if the external scheduler went silent and just recovered. Best-effort:
+  // never blocks the nightly ping logic.
+  await recordCronHitAndMaybeAlert(bot, 'nightly')
+
   const allUsers = await db.select().from(users)
 
   let pinged = 0

@@ -15,7 +15,9 @@ export function TodayPage() {
   const allTrades = trades.data?.trades ?? []
   const open = allTrades.filter((t) => t.status === 'open')
   const unreviewed = allTrades.filter((t) => t.status !== 'open' && !t.reviewedAt)
-  const isFirstRun = (stats.data?.totalTrades ?? 0) === 0
+  const totalTrades = stats.data?.totalTrades ?? 0
+  const isFirstRun = totalTrades === 0
+  const isCaughtUp = !isFirstRun && open.length === 0 && unreviewed.length === 0
 
   return (
     <div className="space-y-4">
@@ -35,6 +37,21 @@ export function TodayPage() {
             your first trade to start building your discipline score.
           </p>
         </Card>
+      )}
+
+      {isCaughtUp && (
+        <Link to="/log" className="block">
+          <Card className="flex items-center gap-3 border-gold-dim/30">
+            <Reticle size={28} />
+            <div className="flex-1">
+              <div className="font-display text-ink">All caught up.</div>
+              <p className="text-sm text-ink-dim">
+                Log your next setup when the gate is green.
+              </p>
+            </div>
+            <span className="text-gold">→</span>
+          </Card>
+        </Link>
       )}
 
       <StatCard

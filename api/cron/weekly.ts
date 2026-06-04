@@ -4,6 +4,7 @@ import { db } from '../../src/server/db'
 import { users } from '../../src/server/schema'
 import { computeStats } from '../../src/server/stats'
 import { localNow } from '../../src/server/time'
+import { recordCronHitAndMaybeAlert } from '../../src/server/cronHealth'
 
 export const config = { runtime: 'edge' }
 
@@ -28,6 +29,9 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   const bot = new Bot(env('TELEGRAM_BOT_TOKEN'))
+  // Detect if the external scheduler went silent and just recovered. Best-effort.
+  await recordCronHitAndMaybeAlert(bot, 'weekly')
+
   const allUsers = await db.select().from(users)
 
   let pinged = 0

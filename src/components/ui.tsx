@@ -88,20 +88,25 @@ export function Tag({
 export function Field({
   label,
   hint,
+  error,
   className,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: boolean }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs uppercase tracking-wide text-ink-dim">{label}</span>
       <input
+        aria-invalid={error || undefined}
         className={cx(
-          'num w-full rounded-xl border border-border bg-surface-2 px-3 py-3 text-ink outline-none placeholder:text-ink-faint focus:border-gold-dim',
+          'num w-full rounded-xl border bg-surface-2 px-3 py-3 text-ink outline-none placeholder:text-ink-faint',
+          error ? 'border-loss focus:border-loss' : 'border-border focus:border-gold-dim',
           className,
         )}
         {...props}
       />
-      {hint && <span className="mt-1 block text-xs text-ink-faint">{hint}</span>}
+      {hint && (
+        <span className={cx('mt-1 block text-xs', error ? 'text-loss' : 'text-ink-faint')}>{hint}</span>
+      )}
     </label>
   )
 }

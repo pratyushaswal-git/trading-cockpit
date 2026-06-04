@@ -78,7 +78,20 @@ export const trades = pgTable(
   }),
 )
 
+/**
+ * Singleton row keyed by `key='cron'` — tracks the last time any cron endpoint
+ * ran and the last time we DM'd users about a silence event. Used to detect
+ * "the external scheduler went dark and just came back" (see api/cron/*).
+ */
+export const systemHealth = pgTable('system_health', {
+  key: text('key').primaryKey(),
+  lastCronAt: timestamp('last_cron_at', { withTimezone: true }),
+  lastSilenceAlertAt: timestamp('last_silence_alert_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export type UserRow = typeof users.$inferSelect
 export type NewUserRow = typeof users.$inferInsert
 export type TradeRow = typeof trades.$inferSelect
 export type NewTradeRow = typeof trades.$inferInsert
+export type SystemHealthRow = typeof systemHealth.$inferSelect

@@ -23,8 +23,24 @@ export function TradeDetailPage() {
   const navigate = useNavigate()
   const qc = useQueryClient()
 
-  const trades = useQuery({ queryKey: ['trades'], queryFn: () => api.listTrades() })
-  const trade = trades.data?.trades.find((t) => t.id === id)
+  // Single-trade fetch (scoped server-side). Seed from any list cache so the
+  // detail screen feels instant when opened from /trades.
+  const tradeQuery = useQuery({
+    queryKey: ['trade', id],
+    queryFn: () => api.getTrade(id),
+    enabled: !!id,
+    initialData: () => {
+      const lists = qc.getQueriesData<{ trades: ApiTrade[]; nextCursor: string | null }>({
+        queryKey: ['trades'],
+      })
+      for (const [, data] of lists) {
+        const hit = data?.trades.find((t) => t.id === id)
+        if (hit) return hit
+      }
+      return undefined
+    },
+  })
+  const trade = tradeQuery.data
 
   const [exitPrice, setExitPrice] = useState('')
   const [realizedR, setRealizedR] = useState('')
@@ -61,6 +77,7 @@ export function TradeDetailPage() {
     onSuccess: () => {
       haptics.success()
       qc.invalidateQueries({ queryKey: ['trades'] })
+      qc.invalidateQueries({ queryKey: ['trade', id] })
       qc.invalidateQueries({ queryKey: ['stats'] })
       navigate('/trades')
     },
@@ -74,6 +91,7 @@ export function TradeDetailPage() {
     mutationFn: () => api.deleteTrade(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['trades'] })
+      qc.removeQueries({ queryKey: ['trade', id] })
       qc.invalidateQueries({ queryKey: ['stats'] })
       toast('Trade deleted', 'success')
       navigate('/trades')
@@ -88,7 +106,7 @@ export function TradeDetailPage() {
     if (await confirmDialog('Delete this trade? This cannot be undone.')) remove.mutate()
   }
 
-  if (trades.isLoading) return <Spinner />
+  if (tradeQuery.isLoading) return <Spinner />
   if (!trade) return <p className="py-12 text-center text-sm text-ink-dim">Trade not found.</p>
 
   const isOpen = trade.status === 'open'
@@ -220,6 +238,7 @@ function TradeEditForm({ trade, onDone }: { trade: ApiTrade; onDone: () => void 
     onSuccess: () => {
       haptics.success()
       qc.invalidateQueries({ queryKey: ['trades'] })
+      qc.invalidateQueries({ queryKey: ['trade', trade.id] })
       qc.invalidateQueries({ queryKey: ['stats'] })
       toast('Trade updated', 'success')
       onDone()
