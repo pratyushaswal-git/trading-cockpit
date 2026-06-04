@@ -159,19 +159,3 @@ function roundRect(
   ctx.closePath()
 }
 
-/**
- * Download the rendered PNG. Reliable in regular browsers; in Telegram's
- * iOS WebView the `<a download>` attribute is silently ignored, which is why
- * the primary Stats "Share" action goes through the bot DM endpoint instead.
- */
-export function downloadCardBlob(blob: Blob, filename = 'cockpit-summary.png'): void {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  // Revoke a tick later so the click has a chance to land first.
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}

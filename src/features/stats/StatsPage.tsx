@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import { Card, Spinner, StatCard, Tag } from '@/components/ui'
+import { Button, Card, Spinner, StatCard, Tag } from '@/components/ui'
 import { formatPct, formatR } from '@/lib/format'
-import { downloadCardBlob, renderCard } from '@/lib/shareCard'
+import { renderCard } from '@/lib/shareCard'
 import { toast } from '@/lib/toast'
-import { getWebApp, haptics } from '@/lib/telegram'
+import { haptics } from '@/lib/telegram'
 import type { ApiStats, GroupStat } from '@/lib/api'
 
 type Range = 'week' | 'month' | 'all'
@@ -20,7 +20,24 @@ const formatRatio = (v: number | null) => (v == null ? '—' : `${v.toFixed(2)}�
 export function StatsPage() {
   const stats = useQuery({ queryKey: ['stats'], queryFn: api.stats })
   const [range, setRange] = useState<Range>('all')
-  const [busy, setBusy] = useState<'share' | 'download' | null>(null)
+  const [sharing, setSharing] = useState(false)
+  // Pre-rendered PNG of the summary card, so tapping Share only pays the
+  // network round-trip — not the canvas render. Re-renders whenever the
+  // underlying stats payload changes.
+  const [cardBlob, setCardBlob] = useState<Blob | null>(null)
+
+  useEffect(() => {
+    if (!stats.data || stats.data.totalTrades === 0) return
+    let cancelled = false
+    renderCard(stats.data)
+      .then((blob) => {
+        if (!cancelled) setCardBlob(blob)
+      })
+      .catch((err) => console.error('[stats] pre-render failed:', err))
+    return () => {
+      cancelled = true
+    }
+  }, [stats.data])
 
   if (stats.isLoading || !stats.data) return <Spinner label="Crunching stats…" />
   const s = stats.data
@@ -41,74 +58,32 @@ export function StatsPage() {
   }
 
   /**
-   * Primary share path: render → POST to /api/share-summary → the bot DMs the
-   * image to the user. From their Cockpit chat they can forward it anywhere
-   * or save to gallery via Telegram's native menu. This sidesteps Telegram
-   * WebView's broken `<a download>` and inconsistent Web Share API.
+   * Render (or reuse the pre-rendered blob), POST to /api/share-summary, the
+   * bot DMs the image to the user. From their Cockpit chat they get
+   * Telegram's native Forward / Save-to-gallery — the only paths that
+   * actually work inside Telegram's WebView.
    */
   async function onShare() {
-    if (busy) return
-    setBusy('share')
+    if (sharing) return
+    setSharing(true)
     haptics.impact('light')
     try {
-      const blob = await renderCard(s)
+      const blob = cardBlob ?? (await renderCard(s))
       await api.shareSummary(blob)
       haptics.success()
-      toast('Sent to your Cockpit chat — forward from there.', 'success')
+      toast('Sent to your Cockpit chat ✓', 'success')
     } catch (err) {
       console.error('[stats] share failed:', err)
       haptics.error()
       toast('Could not send summary. Try again.', 'error')
     } finally {
-      setBusy(null)
-    }
-  }
-
-  /**
-   * Secondary path for desktop / mobile-browser visitors who reached Stats
-   * via direct nav. In Telegram's WebView the download silently no-ops; we
-   * detect that and route to the Share flow instead.
-   */
-  async function onDownload() {
-    if (busy) return
-    if (getWebApp()) {
-      // In Telegram a real download is unreliable — push to the bot chat instead.
-      await onShare()
-      return
-    }
-    setBusy('download')
-    try {
-      const blob = await renderCard(s)
-      downloadCardBlob(blob)
-    } catch (err) {
-      console.error('[stats] download failed:', err)
-      toast('Could not create summary image', 'error')
-    } finally {
-      setBusy(null)
+      setSharing(false)
     }
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-display text-lg text-ink">Stats</h1>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onDownload}
-            disabled={busy !== null}
-            className="py-1 text-sm text-ink-dim hover:text-ink disabled:opacity-50"
-          >
-            {busy === 'download' ? 'Rendering…' : 'Download'}
-          </button>
-          <button
-            onClick={onShare}
-            disabled={busy !== null}
-            className="py-1 text-sm text-gold disabled:opacity-50"
-          >
-            {busy === 'share' ? 'Sending…' : 'Share'}
-          </button>
-        </div>
-      </div>
+      <h1 className="font-display text-lg text-ink">Stats</h1>
 
       <StatCard
         label="Discipline score"
@@ -116,6 +91,10 @@ export function StatsPage() {
         tone="gold"
         hint={`${s.cleanStreak} clean-trade streak · ${s.totalTrades} trades`}
       />
+
+      <Button onClick={onShare} disabled={sharing} className="w-full py-4 text-base">
+        {sharing ? 'Sending…' : 'Share to Telegram'}
+      </Button>
 
       <div className="grid grid-cols-2 gap-3">
         <StatCard label="Win rate" value={formatPct(s.winRate)} />

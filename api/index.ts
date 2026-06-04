@@ -326,6 +326,9 @@ app.post('/share-summary', async (c) => {
   if (bytes.byteLength === 0) return c.json({ error: 'empty image' }, 400)
   if (bytes.byteLength > 5 * 1024 * 1024) return c.json({ error: 'image too large' }, 413)
 
+  const botUsername = process.env.TELEGRAM_BOT_USERNAME ?? 'cockpit_bot'
+  const caption = `Track your trades with discipline → https://t.me/${botUsername}`
+
   const form = new FormData()
   form.append('chat_id', String(u.telegramId))
   form.append(
@@ -333,7 +336,7 @@ app.post('/share-summary', async (c) => {
     new Blob([bytes], { type: 'image/png' }),
     'cockpit-summary.png',
   )
-  form.append('caption', 'Your Cockpit summary — forward this anywhere.')
+  form.append('caption', caption)
 
   const tgRes = await fetch(
     `https://api.telegram.org/bot${env('TELEGRAM_BOT_TOKEN')}/sendPhoto`,
