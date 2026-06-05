@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="0%" r="70%" fx="50%" fy="0%">
+      <stop offset="0%" stop-color="#e8b454" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#e8b454" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="75%">
+      <stop offset="60%" stop-color="#0a0c10" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0.55"/>
+    </radialGradient>
+    <linearGradient id="goldText" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f3c876"/>
+      <stop offset="100%" stop-color="#d49a30"/>
+    </linearGradient>
+    <clipPath id="cardClip">
+      <rect x="800" y="208" width="340" height="280" rx="22"/>
+    </clipPath>
+    <style>
+      .display { font-family: "Helvetica Neue", "Arial Black", Helvetica, Arial, sans-serif; font-weight: 900; letter-spacing: -1.4px; }
+      .ui      { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 600; }
+      .mono    { font-family: "Menlo", "JetBrains Mono", "Courier New", monospace; font-weight: 700; }
+    </style>
+  </defs>
+
+  <!-- background -->
+  <rect width="1200" height="630" fill="#0a0c10"/>
+  <rect width="1200" height="630" fill="url(#glow)"/>
+  <rect width="1200" height="630" fill="url(#vignette)"/>
+  <rect x="0.5" y="0.5" width="1199" height="629" fill="none" stroke="#232a35" stroke-width="1"/>
+
+  <!-- top-left brand -->
+  <g transform="translate(60, 60)">
+    <g stroke="#e8b454" stroke-width="2.3" fill="none" stroke-linecap="round">
+      <circle cx="24" cy="24" r="17" opacity="0.9"/>
+      <circle cx="24" cy="24" r="7"/>
+      <path d="M24 1 V13 M24 35 V47 M1 24 H13 M35 24 H47"/>
+      <circle cx="24" cy="24" r="1.6" fill="#e8b454" stroke="none"/>
+    </g>
+    <text x="64" y="35" class="display" font-size="32" fill="#e8ecf2">Cockpit</text>
+  </g>
+
+  <!-- top-right pill -->
+  <g transform="translate(940, 70)">
+    <rect x="0" y="0" width="200" height="42" rx="21" fill="none" stroke="#e8b454" stroke-opacity="0.35"/>
+    <text x="100" y="27" class="ui" font-size="13" fill="#e8b454" text-anchor="middle" letter-spacing="3">TELEGRAM MINI APP</text>
+  </g>
+
+  <!-- LEFT: headline (sized to leave room for the card on the right) -->
+  <g transform="translate(72, 270)">
+    <text class="display" font-size="64" fill="#e8ecf2">Trade with</text>
+    <text class="display" font-size="64" fill="#e8ecf2" y="72">discipline.</text>
+    <text class="display" font-size="64" fill="url(#goldText)" y="144">Not impulse.</text>
+    <text class="ui" font-size="20" fill="#8a93a3" y="200">Gate every trade. Log it in seconds.</text>
+    <text class="ui" font-size="20" fill="#8a93a3" y="226">See the mistakes that cost you R.</text>
+  </g>
+
+  <!-- RIGHT: faux stats card (everything inside is clipped to the card bounds) -->
+  <rect x="800" y="208" width="340" height="280" rx="22" fill="#12161d" stroke="#232a35"/>
+  <g clip-path="url(#cardClip)">
+    <text x="824" y="250" class="ui" font-size="13" fill="#8a93a3" letter-spacing="2">DISCIPLINE SCORE</text>
+    <text x="824" y="326" class="mono" font-size="84" fill="#e8b454">78%</text>
+    <text x="824" y="356" class="ui" font-size="13" fill="#515b6b">4 clean-trade streak · 41 trades</text>
+
+    <!-- mini equity curve, baseline at y=440, climbs to y=400 -->
+    <line x1="824" y1="440" x2="1116" y2="440" stroke="#232a35"/>
+    <polyline
+      points="824,438 842,432 860,434 878,425 896,427 914,418 932,420 950,408 968,402 986,408 1004,398 1022,392 1040,396 1058,388 1076,392 1094,382 1112,378"
+      fill="none" stroke="#e8b454" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"
+    />
+    <text x="1116" y="472" class="mono" font-size="14" fill="#2dd4a7" text-anchor="end">net +9.42R</text>
+  </g>
+
+  <!-- bottom labels -->
+  <text x="60" y="570" class="ui" font-size="16" fill="#515b6b">trading-cockpit-five.vercel.app</text>
+  <text x="1140" y="570" class="ui" font-size="16" fill="#515b6b" text-anchor="end">Free · Opens inside Telegram</text>
+</svg>
