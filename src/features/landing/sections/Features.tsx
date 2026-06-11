@@ -25,9 +25,9 @@ const FEATURES = [
     icon: TargetIcon,
   },
   {
-    title: 'Multi-timezone',
-    body: 'Pings each user at their own local hour. Set it once in settings.',
-    icon: ClockIcon,
+    title: 'Shareable summary',
+    body: 'Render your discipline + equity curve to a card the bot DMs to you. Forward anywhere.',
+    icon: ShareIcon,
   },
 ]
 
@@ -130,11 +130,14 @@ function TargetIcon() {
   )
 }
 
-function ClockIcon() {
+function ShareIcon() {
   return (
     <Svg>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
+      <circle cx="18" cy="5" r="3" />
+      <circle cx="6" cy="12" r="3" />
+      <circle cx="18" cy="19" r="3" />
+      <path d="M8.6 13.5 15.4 17.5" />
+      <path d="M15.4 6.5 8.6 10.5" />
     </Svg>
   )
 }

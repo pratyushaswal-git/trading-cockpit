@@ -69,9 +69,6 @@ function serializeSettings(u: UserRow) {
   return {
     timezone: u.timezone,
     maxRiskPct: Number(u.maxRiskPct),
-    reviewHour: u.reviewHour,
-    weeklyDay: u.weeklyDay,
-    weeklyHour: u.weeklyHour,
     instruments: u.instruments,
     strategies: u.strategies,
     checklistRules: u.checklistRules,
@@ -370,9 +367,6 @@ app.patch('/settings', async (c) => {
   const set: Partial<UserRow> = { updatedAt: new Date() }
   if (input.timezone !== undefined) set.timezone = input.timezone
   if (input.maxRiskPct !== undefined) set.maxRiskPct = String(input.maxRiskPct)
-  if (input.reviewHour !== undefined) set.reviewHour = input.reviewHour
-  if (input.weeklyDay !== undefined) set.weeklyDay = input.weeklyDay
-  if (input.weeklyHour !== undefined) set.weeklyHour = input.weeklyHour
   if (input.instruments !== undefined) set.instruments = input.instruments
   if (input.strategies !== undefined) set.strategies = input.strategies
   if (input.checklistRules !== undefined) set.checklistRules = input.checklistRules

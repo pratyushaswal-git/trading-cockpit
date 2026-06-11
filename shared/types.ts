@@ -58,9 +58,6 @@ export type Strategy = z.infer<typeof StrategySchema>
 export const SettingsSchema = z.object({
   timezone: z.string().min(1),
   maxRiskPct: z.number().min(0).max(100),
-  reviewHour: z.number().int().min(0).max(23),
-  weeklyDay: z.number().int().min(0).max(6),
-  weeklyHour: z.number().int().min(0).max(23),
   instruments: z.array(z.string().min(1).max(20)).max(30),
   strategies: z.array(StrategySchema).max(20),
   checklistRules: z.array(z.string().min(1)).max(20),

@@ -6,8 +6,6 @@ import { toast } from '@/lib/toast'
 import { Button, Card, Field, Select, Spinner } from '@/components/ui'
 import type { Settings, Strategy } from '@shared/types'
 
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const HOURS = Array.from({ length: 24 }, (_, h) => h)
 const COMMON_TZS = [
   'Asia/Kolkata',
   'Asia/Dubai',
@@ -21,7 +19,6 @@ const COMMON_TZS = [
   'Australia/Sydney',
   'UTC',
 ]
-const hourLabel = (h: number) => `${String(h).padStart(2, '0')}:00`
 
 export function SettingsPage() {
   const qc = useQueryClient()
@@ -76,41 +73,6 @@ export function SettingsPage() {
             </option>
           ))}
         </Select>
-        <Select
-          label="Nightly review time (local)"
-          value={String(draft.reviewHour)}
-          onChange={(e) => set('reviewHour', Number(e.target.value))}
-        >
-          {HOURS.map((h) => (
-            <option key={h} value={h}>
-              {hourLabel(h)}
-            </option>
-          ))}
-        </Select>
-        <div className="grid grid-cols-2 gap-3">
-          <Select
-            label="Weekly summary day"
-            value={String(draft.weeklyDay)}
-            onChange={(e) => set('weeklyDay', Number(e.target.value))}
-          >
-            {DAYS.map((d, i) => (
-              <option key={d} value={i}>
-                {d}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Weekly time"
-            value={String(draft.weeklyHour)}
-            onChange={(e) => set('weeklyHour', Number(e.target.value))}
-          >
-            {HOURS.map((h) => (
-              <option key={h} value={h}>
-                {hourLabel(h)}
-              </option>
-            ))}
-          </Select>
-        </div>
       </Card>
 
       <Card className="space-y-2">
