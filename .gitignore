@@ -23,3 +23,7 @@ pnpm-debug.log*
 .vscode/*
 !.vscode/extensions.json
 *.swp
+
+# Local-only working notes (kept on disk, not published)
+CLAUDE.md
+.claude/

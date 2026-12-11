@@ -9,8 +9,7 @@ Gate every trade behind your setup checklist. Log it in seconds. Review it on yo
 
 <p>
   <a href="https://trading-cockpit-five.vercel.app/"><strong>Live →</strong></a> &nbsp;·&nbsp;
-  <a href="https://t.me/cockpit_bot"><strong>Open the bot</strong></a> &nbsp;·&nbsp;
-  <a href="./CLAUDE.md"><strong>Project spec</strong></a>
+  <a href="https://t.me/cockpit_bot"><strong>Open the bot</strong></a>
 </p>
 
 </div>
@@ -55,8 +54,8 @@ cockpit/
 │   ├── lib/                   # telegram SDK wrapper, API client, formatters, toasts, share-card render
 │   ├── server/                # Drizzle client/schema + initData verify + JWT + stats aggregation
 │   ├── features/
-│   │   ├── gate / log / trades / review / stats / settings / today  # In-app routes
-│   │   └── landing/                                                  # Public landing page (no Telegram)
+│   │   ├── today / log / trades / review / stats / settings  # In-app routes (the Gate lives in log)
+│   │   └── landing/                                          # Public landing page (no Telegram)
 │   ├── components/            # UI primitives + Reticle / TelegramButton / PhoneFrame / SharePreview
 │   └── styles/tokens.css      # Design tokens (gold-on-near-black, no theme variants)
 ├── shared/types.ts            # Zod schemas imported by both client and server
@@ -64,8 +63,7 @@ cockpit/
 ├── public/
 │   ├── og-cover.{svg,png}     # Open Graph card
 │   └── favicon.svg
-├── scripts/build-og.mjs       # Re-rasterize OG cover when the SVG changes
-└── CLAUDE.md                  # Detailed project spec (read this before coding)
+└── scripts/build-og.mjs       # Re-rasterize OG cover when the SVG changes
 ```
 
 ## Quickstart
@@ -151,14 +149,11 @@ To force-recrawl after a deploy, paste the URL into Meta's [Sharing Debugger](ht
 | `pnpm db:migrate` | Apply pending SQL migrations from `drizzle/` |
 | `node scripts/build-og.mjs` | Rasterize `public/og-cover.svg` → `public/og-cover.png` (1200×630) |
 
-## Contributing
+## Author
 
-This is a single-operator product first; PRs aren't actively solicited. If you want to fork it, the spec in [`CLAUDE.md`](./CLAUDE.md) is exhaustive — read it end-to-end before writing code.
-
-## Hire me
-
-If you have an idea you want shipped (Telegram Mini App, full-stack web, AI-driven product), I take on contract work. **[View portfolio →](https://pratyush-software-portfolio.vercel.app/)**
+Built by [Pratyush](https://pratyushbuilds.com/engineering), a software engineer in Hyderabad, India.
 
 ## License
 
-No license file; all rights reserved by the author. Open an issue if you have a use case in mind.
+© Pratyush. The source is public to read and learn from. It is not licensed for reuse or
+redistribution.
